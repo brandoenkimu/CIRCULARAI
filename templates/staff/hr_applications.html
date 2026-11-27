@@ -1,0 +1,77 @@
+{% extends "app.html" %}
+
+{% block title %}Applications{% endblock %}
+
+{% block content %}
+  <div class="eyebrow">HR</div>
+  <h1 class="h2 mb-3">Applications</h1>
+
+  <form class="row g-2 mb-3" method="get">
+    <div class="col-md-4">
+      <select class="form-select" name="job" aria-label="Position">
+        <option value="">All positions</option>
+        {% for j in jobs %}<option value="{{ j.pk }}">{{ j.title }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <select class="form-select" name="status" aria-label="Status">
+        <option value="">Any status</option>
+        {% for v, l in statuses %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <button class="btn btn-soft w-100">Filter</button>
+    </div>
+  </form>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Candidate</th>
+            <th>Position</th>
+            <th>Cover letter</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in apps %}
+            <tr>
+              <td>
+                {{ a.name }}
+                <div class="xs text-secondary">{{ a.email }} {{ a.phone }}</div>
+                {% if a.cv_link %}<a class="xs"
+                                     href="{{ a.cv_link }}"
+                                     target="_blank"
+                                     rel="noopener noreferrer">CV link</a>{% endif %}
+              </td>
+              <td>{{ a.job.title }}</td>
+              <td class="small" style="max-width: 320px">{{ a.cover_letter|truncatechars:160 }}</td>
+              <td><span class="badge badge-soft">{{ a.get_status_display }}</span></td>
+              <td class="text-end">
+                <form method="post" class="d-flex gap-1 justify-content-end">
+                  {% csrf_token %}
+                  <input type="hidden" name="id" value="{{ a.pk }}">
+                  <select class="form-select form-select-sm w-auto"
+                          name="action"
+                          aria-label="Change status">
+                    {% for v, l in statuses %}<option value="{{ v }}">{% if v == "hired" %}Hire (create account){% else %}{{ l }}{% endif %}</option>{% endfor %}
+                  </select>
+                  <button class="btn btn-sm btn-soft">Apply</button>
+                </form>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="5">
+                {% include "partials/empty.html" with title="No applications" text="They appear here when candidates apply." %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "app.html" %}
+{% block title %}Report a problem{% endblock %}
+{% block content %}
+  <div class="eyebrow">Support</div>
+  <h1 class="h2 mb-3">Report a problem with {{ kind }} #{{ ref }}</h1>
+  <div class="card" style="max-width:560px"><div class="card-body"><form method="post">{% csrf_token %}{% if against %}<p class="small text-secondary">About: {{ against.name }}</p>{% endif %}
+    <textarea class="form-control mb-3"
+              name="reason"
+              rows="4"
+              minlength="10"
+              maxlength="400"
+              required
+              placeholder="What went wrong? E.g. collector did not arrive, material different from listing, goods not received."></textarea><button class="btn btn-accent">Send to support</button>
+    </form>
+    </div>
+  </div>
+{% endblock %}

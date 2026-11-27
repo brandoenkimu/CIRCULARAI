@@ -1,0 +1,33 @@
+{% extends "app.html" %}
+{% load static ca %}
+{% block title %}Manufacturing firms{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
+{% endblock %}
+{% block content %}
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+      <div class="eyebrow">Directory</div>
+      <h1 class="h2 mb-0">Manufacturing firms</h1>
+    </div>
+    <a class="btn btn-soft btn-sm"
+       href="?{% if near_only %}all=1{% endif %}">{% if near_only %}Show all {{ total }} firms{% else %}Only firms that serve me{% endif %}</a></div>
+  <p class="small text-secondary">{% if near_only %}Showing firms whose service range covers your location.{% else %}Set your location in your profile to see which firms serve you.{% endif %}</p>
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="card">
+        <div class="card-body p-2">
+          <div class="map-box tall" id="fm"></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5">{% for f in firms %}<a class="card card-hov text-decoration-none mb-2"
+                                                 href="{% url 'firm' f.pk %}"><div class="card-body"><div class="d-flex justify-content-between"><b>{{ f.name }}</b>{% if f.in_range %}<span class="badge badge-soft">Serves you</span>{% endif %}</div>
+      <div class="small text-secondary">{{ f.area }}{% if f.dist is not None %} · {{ f.dist }} km away{% endif %} · range {{ f.radius_km }} km</div><div class="xs text-secondary mt-1">Buys: {% for m in f.materials.all %}{{ m.name }}{% if not forloop.last %}, {% endif %}{% empty %}n/a{% endfor %}</div></div></a>{% empty %}<div class="text-secondary">No verified firms yet.</div>{% endfor %}</div></div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'vendor/leaflet/leaflet.js' %}"></script><script src="{% static 'js/map.js' %}"></script>{{ map|json_script:"fd" }}<script>
+document.addEventListener('DOMContentLoaded',()=>{const D=JSON.parse(JSON.parse(document.getElementById('fd').textContent));const m=CAMap.init(document.getElementById('fm'),null,8);const b=[];
+D.firms.forEach(f=>{L.circle([f.lat,f.lon],{radius:f.radius*1000,color:f.in?'#17c3b2':'#8892a8',weight:1,fillOpacity:.05}).addTo(m);CAMap.marker(m,f.lat,f.lon,f.in?'#17c3b2':'#e0a82e','F',f.name).on('click',()=>location.href='/firms/'+f.id+'/');b.push([f.lat,f.lon])});
+if(D.me){CAMap.marker(m,D.me[0],D.me[1],'#111','Me','You');b.push(D.me)}if(b.length)m.fitBounds(b,{padding:[40,40],maxZoom:11})});
+</script>
+{% endblock %}

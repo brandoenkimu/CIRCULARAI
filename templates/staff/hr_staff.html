@@ -1,0 +1,62 @@
+{% extends "app.html" %}
+
+{% block title %}Staff{% endblock %}
+
+{% block content %}
+  <div class="eyebrow">HR</div>
+  <h1 class="h2 mb-3">Staff</h1>
+
+  <details class="card mb-3">
+    <summary class="card-body py-3 fw-semibold" style="cursor: pointer">
+      Add a staff member (they get an email to set their own password)
+    </summary>
+    <form method="post" class="card-body pt-0">
+      {% csrf_token %}
+      <div class="row">
+        {% for f in form.visible_fields %}
+          <div class="col-md-4 mb-2">
+            <label class="form-label small" for="{{ f.id_for_label }}">{{ f.label }}</label>
+            {{ f }}
+            {% for e in f.errors %}<div class="small text-danger">{{ e }}</div>{% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+      <button class="btn btn-accent">Add and send invitation</button>
+    </form>
+  </details>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>No.</th>
+            <th>Name</th>
+            <th>Role</th>
+            <th>Title</th>
+            <th>Salary (KES)</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in profiles %}
+            <tr>
+              <td>{{ p.employee_no }}</td>
+              <td>
+                {{ p.user.name }}
+                <div class="xs text-secondary">{{ p.user.email }}</div>
+              </td>
+              <td>{{ p.user.get_role_display }}</td>
+              <td>{{ p.job_title }}</td>
+              <td>{{ p.monthly_salary|floatformat:2 }}</td>
+              <td><span class="badge badge-soft">{{ p.get_status_display }}</span></td>
+              <td class="text-end"><a class="btn btn-sm btn-soft"
+                                      href="{% url 'hr-staff-edit' p.pk %}">Edit</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

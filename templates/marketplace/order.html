@@ -1,0 +1,38 @@
+{% extends "app.html" %}
+{% load ca %}
+{% block title %}Order {{ o.pk }}{% endblock %}
+{% block content %}
+  <div class="eyebrow">Order #{{ o.pk }}</div>
+  <h1 class="h2 mb-3">{{ o.listing.material.name }} · {{ o.listing.kg }} kg</h1>
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">Amount</div>
+          <div class="bignum">{{ o.amount|kes }}</div>
+          <div class="small text-secondary mb-2">Material {{ o.value|kes }} + collection fee {{ o.delivery_fee|kes }} (fixed tariff, paid to the collector)</div>
+          <p class="small text-secondary mb-1">Seller: {{ o.listing.owner.name }} · Buyer: {{ o.buyer.name }}</p>
+          <span class="badge badge-soft">{{ o.get_status_display }}</span>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="card">
+        <div class="card-body">
+        {% if o.status == "pending" and user == o.buyer %}<h2 class="h6">Pay with M-Pesa</h2>
+        <form method="post" action="{% url 'pay' o.pk %}">{% csrf_token %}<label class="form-label small text-secondary" for="ph">Safaricom number</label><input class="form-control mb-3"
+                                                                                                                                                                 id="ph"
+                                                                                                                                                                 name="phone"
+                                                                                                                                                                 value="{{ user.phone }}"
+                                                                                                                                                                 placeholder="0712 345 678"
+                                                                                                                                                                 required>
+          <button class="btn btn-accent w-100">Send M-Pesa prompt</button>
+        </form>
+        <div class="xs text-secondary mt-2">You will get a PIN prompt on your phone (STK Push).</div>
+      {% else %}<h2 class="h6">Payments</h2>{% for p in payments %}<div class="d-flex justify-content-between small py-1"><span>{{ p.created|date:"d M H:i" }} · {{ p.phone }}</span><span>{{ p.get_status_display }} {{ p.receipt }}</span></div>{% empty %}<div class="small text-secondary">No payments yet.</div>{% endfor %}{% endif %}
+    </div>
+  </div>
+</div>
+</div>
+{% if o.status == "delivered" %}<a class="btn btn-accent mt-3" href="{% url 'review' 'order' o.pk %}">Rate this trade</a>{% endif %}<a class="btn btn-soft mt-3" href="{% url 'dispute' 'order' o.pk %}">Report a problem</a>
+{% endblock %}

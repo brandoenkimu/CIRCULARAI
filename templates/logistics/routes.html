@@ -1,0 +1,95 @@
+{% extends "app.html" %}
+{% load static ca %}
+{% block title %}Route planner{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
+{% endblock %}
+{% block content %}
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+      <div class="eyebrow">Smart Collection</div>
+      <h1 class="h2 mb-0">Route planner</h1>
+    </div>
+    <div class="d-flex align-items-center gap-2"><span class="small text-secondary" id="duty-l">{% if cp.on_duty %}On duty{% else %}Off duty{% endif %}</span><div class="form-check form-switch m-0"><input class="form-check-input"
+                                                                                                                                                                                                             type="checkbox"
+                                                                                                                                                                                                             id="duty"
+                                                                                                                                                                                                             {% if cp.on_duty %}checked{% endif %}></div></div></div>
+  {% if not located %}<div class="alert alert-info small">Set your starting position so routes begin where you are: press <b>Use my location</b> or click the map.</div>{% endif %}
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="card">
+        <div class="card-body p-2">
+          <div class="map-box tall" id="rmap"></div>
+          <div class="d-flex flex-wrap gap-2 p-2 align-items-center">
+            <button class="btn btn-soft btn-sm" id="gps">Use my location</button><span class="xs text-secondary">or click the map to move your start point</span><label class="small d-flex gap-2 align-items-center ms-2"><input type="checkbox" id="live">
+            Share live location with customers
+            </label>
+            <span class="ms-auto small" id="stat"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card mb-3">
+        <div class="card-body">
+          <div class="d-flex justify-content-between">
+            <h2 class="h6 mb-0">Today's stops</h2>
+            <span class="badge badge-soft">{{ stops|length }} stop{{ stops|length|pluralize }} · {{ kg }} kg</span>
+          </div>
+          <ol class="list-unstyled mt-3 mb-0 stops">{% for p in stops %}<li class="d-flex gap-2 py-2 border-top"><span class="ca-num">{{ forloop.counter }}</span><div class="flex-grow-1"><div class="fw-semibold small">{{ p.listing.material.name }} · {{ p.listing.kg }} kg</div><div class="xs text-secondary">{{ p.listing.area }} · {{ p.get_status_display }}</div>
+            <form method="post" action="{% url 'pickup-advance' p.pk %}" class="mt-1">{% csrf_token %}<input type="hidden" name="back" value="routes"><button class="btn btn-sm btn-soft">{% if p.status == "scheduled" %}Mark collected{% else %}Mark delivered{% endif %}</button></form></div></li>
+        {% empty %}<li class="text-secondary small">No stops yet. Open requests appear under Pickups, or the dispatcher will assign some.</li>{% endfor %}</ol>
+    {% if stops %}<a class="btn btn-accent btn-sm w-100 mt-3"
+                     id="gmaps"
+                     target="_blank"
+                     rel="noopener">Open in Google Maps</a>{% endif %}</div></div>
+    <div class="card">
+      <div class="card-body">
+        <h2 class="h6">Vehicle</h2>
+        <div class="row g-2">
+          <div class="col-6">
+            <label class="xs text-secondary">Capacity (kg)</label><input class="form-control form-control-sm"
+                                                                         id="cap"
+                                                                         type="number"
+                                                                         value="{{ cp.capacity_kg }}">
+          </div>
+          <div class="col-6">
+            <label class="xs text-secondary">Radius (km)</label><input class="form-control form-control-sm"
+                                                                       id="rad"
+                                                                       type="number"
+                                                                       value="{{ cp.radius_km }}">
+          </div>
+        </div>
+        <button class="btn btn-soft btn-sm mt-2" id="save">Save</button>
+        <span class="xs text-secondary" id="smsg"></span>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'vendor/leaflet/leaflet.js' %}"></script><script src="{% static 'js/map.js' %}"></script>{{ data|json_script:"rd" }}<script>
+document.addEventListener('DOMContentLoaded',()=>{
+const D=JSON.parse(JSON.parse(document.getElementById('rd').textContent));const csrf=document.querySelector('[name=csrfmiddlewaretoken]');
+const tok=(document.cookie.match(/csrftoken=([^;]+)/)||[])[1]||(csrf&&csrf.value);
+const post=o=>fetch('{% url "collector-settings" %}',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':tok,'X-Requested-With':'fetch'},body:JSON.stringify(o)}).then(r=>r.json());
+const m=CAMap.init(document.getElementById('rmap'),D.base,11);let base=D.base,layer=null,mk=[];
+L.circle(base,{radius:D.radius*1000,color:'#17c3b2',weight:1,fillOpacity:.04,dashArray:'4'}).addTo(m);
+async function draw(){mk.forEach(x=>m.removeLayer(x));mk=[];if(layer)m.removeLayer(layer);
+ mk.push(CAMap.marker(m,base[0],base[1],'#111','S','Start'));
+ D.stops.forEach(s=>mk.push(CAMap.marker(m,s.lat,s.lon,s.status==='collected'?'#e0a82e':'#17c3b2',s.n,s.label+' · '+s.area)));
+ const pts=[base].concat(D.stops.map(s=>[s.lat,s.lon]));
+ if(D.stops.length){const r=await CAMap.road(pts);layer=L.polyline(r.coords,{color:'#17c3b2',weight:5,opacity:.85,dashArray:r.road?null:'8'}).addTo(m);m.fitBounds(layer.getBounds().pad(.2));
+  document.getElementById('stat').textContent=r.km.toFixed(1)+' km'+(r.minutes?' · about '+Math.round(r.minutes)+' min':'')+(r.road?'':' (straight-line estimate)');
+  const g='https://www.google.com/maps/dir/'+pts.map(p=>p.join(',')).join('/');const a=document.getElementById('gmaps');if(a)a.href=g}
+ else m.setView(base,11)}
+draw();
+const setBase=(la,lo)=>post({lat:la,lon:lo}).then(j=>{if(j.error){alert(j.error);return}location.reload()});
+m.on('click',e=>setBase(e.latlng.lat,e.latlng.lng));
+document.getElementById('gps').onclick=()=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>setBase(p.coords.latitude,p.coords.longitude),()=>alert('Could not read GPS. Click the map instead.'),{enableHighAccuracy:true,timeout:10000}):alert('GPS not available');
+let wid=null,lastPost=0;document.getElementById('live').onchange=e=>{if(!e.target.checked){if(wid!=null)navigator.geolocation.clearWatch(wid);wid=null;return}
+ if(!navigator.geolocation){alert('GPS not available');e.target.checked=false;return}
+ wid=navigator.geolocation.watchPosition(p=>{if(Date.now()-lastPost<10000)return;lastPost=Date.now();post({lat:p.coords.latitude,lon:p.coords.longitude,live:true})},()=>{e.target.checked=false;alert('Could not read GPS.')},{enableHighAccuracy:true,maximumAge:5000})};
+document.getElementById('duty').onchange=e=>post({on_duty:e.target.checked}).then(()=>document.getElementById('duty-l').textContent=e.target.checked?'On duty':'Off duty');
+document.getElementById('save').onclick=()=>post({capacity_kg:+document.getElementById('cap').value,radius_km:+document.getElementById('rad').value}).then(j=>document.getElementById('smsg').textContent=j.error||'Saved')});
+</script>
+{% endblock %}

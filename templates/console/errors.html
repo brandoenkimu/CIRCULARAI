@@ -1,0 +1,8 @@
+{% extends "app.html" %}
+{% block title %}Errors{% endblock %}
+{% block content %}
+  <div class="eyebrow">Reliability</div>
+  <h1 class="h2 mb-3">Error tracker</h1>
+  <div class="card"><div class="card-body">{% for e in rows %}<details class="border-bottom py-2"><summary class="d-flex justify-content-between"><span><b class="mono">{{ e.kind }}</b> {{ e.path }} <span class="badge badge-soft">x{{ e.count }}</span></span><span class="text-secondary small">{{ e.created|timesince }} ago · {{ e.status }}</span></summary><pre class="small mt-2 mb-2" style="white-space:pre-wrap">{{ e.message }}
+{{ e.trace }}</pre><form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ e.pk }}"><button class="btn btn-sm btn-soft">{% if e.status == "open" %}Mark resolved{% else %}Reopen{% endif %}</button></form></details>{% empty %}<div class="small text-secondary">No errors recorded.</div>{% endfor %}</div></div>
+{% endblock %}

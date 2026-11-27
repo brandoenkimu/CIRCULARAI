@@ -1,0 +1,47 @@
+# ---- Secrets: never commit these ----
+.env
+.env.*
+!.env.example
+*.pem
+*.cer
+*.key
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# ---- Virtual environments (yours is called "Smart") ----
+Smart/
+venv/
+.venv/
+env/
+
+# ---- Django ----
+db.sqlite3
+db.sqlite3-journal
+*.log
+/staticfiles/
+/media/
+
+# ---- Data and models (large, regenerate or download) ----
+/data/trashnet/
+/data/feedback/
+ml_models/_data_*
+ml_models/pretrained/
+# keep the registered model (ml_models/v1) so import_model works after cloning
+
+# ---- Editors and OS ----
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- Node / tooling ----
+node_modules/

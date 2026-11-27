@@ -1,0 +1,69 @@
+{% extends "app.html" %}
+{% load ca %}
+{% block title %}Payments{% endblock %}
+{% block content %}
+  <div class="eyebrow">Admin</div>
+  <h1 class="h2 mb-3">Payments and payouts</h1>
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">Received (M-Pesa)</div>
+          <div class="bignum" style="font-size:1.7rem">{{ received|kes }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">Owed to users</div>
+          <div class="bignum" style="font-size:1.7rem">{{ owed_total|kes }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">Paid out</div>
+          <div class="bignum" style="font-size:1.7rem">{{ paid_total|kes }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">Platform fees</div>
+          <div class="bignum" style="font-size:1.7rem">{{ fees|kes }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <h2 class="h6">Payouts due</h2>
+  <p class="small text-secondary">Collector tariff: KES {{ tariff.BASE }} + {{ tariff.PER_KG }}/kg + {{ tariff.PER_KM }}/km for every collector. Send the money by M-Pesa, then record the transaction code.</p>
+  <div class="card mb-4"><div class="table-responsive"><table class="table mb-0 align-middle"><tbody>{% for u,t,n in owed %}<tr><td>{{ u.name }} <span class="xs text-secondary">{{ u.get_role_display }} · {{ u.phone }}</span></td><td>{{ n }} item{{ n|pluralize }}</td><td>{{ t|kes }}</td>
+    <td class="text-end"><form method="post"
+                               class="d-inline-flex gap-1 flex-wrap justify-content-end">{% csrf_token %}<input type="hidden" name="user" value="{{ u.pk }}">{% if b2c %}<button class="btn btn-sm btn-accent" name="mode" value="b2c">Pay via M-Pesa</button><span class="xs text-secondary align-self-center">or</span>{% endif %}<input class="form-control form-control-sm w-auto"
+                                                                                                                                                                                                                                                                                                                                           name="reference"
+                                                                                                                                                                                                                                                                                                                                           placeholder="M-Pesa code (manual)"
+                                                                                                                                                                                                                                                                                                                                           minlength="6"
+                                                                                                                                                                                                                                                                                                                                           maxlength="30"><button class="btn btn-sm btn-soft" name="mode" value="manual">Mark paid</button></form></td></tr>
+{% empty %}<tr><td class="text-secondary p-4">Nobody is owed anything right now.</td></tr>{% endfor %}</tbody></table></div></div>
+{% if payouts %}<h2 class="h6">Automated payouts</h2><div class="card mb-4"><div class="table-responsive"><table class="table mb-0 small"><tbody>{% for p in payouts %}<tr><td>{{ p.created|date:"d M H:i" }}</td><td>{{ p.user.name }}</td><td>KES {{ p.amount }}</td><td>{{ p.get_status_display }}</td><td>{{ p.receipt }}{{ p.result_desc }}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+<h2 class="h6">Ledger</h2>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table mb-0 align-middle small">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Type</th>
+          <th>From</th>
+          <th>To</th>
+          <th class="text-end">KES</th>
+          <th>Status</th>
+          <th>Ref</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for t in rows %}<tr><td>{{ t.created|date:"d M H:i" }}</td><td>{{ t.get_kind_display }}</td><td>{{ t.payer.name|default:"Platform" }}</td><td>{{ t.payee.name|default:"Platform" }}</td><td class="text-end">{{ t.amount }}</td><td>{{ t.get_status_display }}</td><td>{{ t.reference }}</td></tr>{% endfor %}</tbody></table></div></div>
+    {% endblock %}

@@ -1,0 +1,15 @@
+{% extends "app.html" %}
+{% load ca %}
+{% block title %}System{% endblock %}
+{% block content %}
+  <div class="eyebrow">Admin</div>
+  <h1 class="h2 mb-3">System and backup</h1>
+  <div class="card mb-3"><div class="card-body"><h2 class="h6">Health</h2>{% for n,v,ok in checks %}<div class="d-flex justify-content-between py-2 border-top small"><span>{{ n }}</span><span class="{% if ok %}text-success{% else %}text-warning{% endif %}">{{ v }}</span></div>{% endfor %}</div></div>
+  <div class="card">
+    <div class="card-body">
+      <h2 class="h6">Backup</h2>
+      <p class="small text-secondary">Downloads all application data as a compressed JSON file (users, listings, orders, payments, ledger, chat, audit log). It contains password hashes and personal data, so store it safely. Restore with <code>python manage.py loaddata file.json.gz</code>.</p>
+      <a class="btn btn-accent" href="?backup=1">Download backup</a>
+    </div>
+  </div>
+{% endblock %}

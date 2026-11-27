@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% load ca %}
+{% block title %}{{ l.material.name }} listing{% endblock %}
+{% block content %}
+  <a class="small text-secondary" href="{% url 'marketplace' %}">← Marketplace</a>
+  <div class="row g-4 mt-1">
+    <div class="col-lg-7">
+      <div class="card">
+        <div class="card-body p-4">
+          <span class="badge badge-soft">{{ l.material.name }}</span> <span class="badge badge-soft">{{ l.get_status_display }}</span>
+          <div class="bignum mt-3">{{ l.kg }} kg</div>
+          <p class="text-secondary">{{ l.area }} · listed {{ l.created|timesince }} ago by {{ l.owner.name }}</p>
+          {% if l.photo %}
+            <img loading="lazy"
+                 decoding="async"
+                 class="img-fluid rounded-3 mb-3"
+                 src="{{ l.photo.url }}"
+                 alt="Listing photo">
+          {% endif %}
+          <p>{{ l.note|default:'No notes.' }}</p>
+          <div class="row g-2 text-center">
+            <div class="col-4">
+              <div class="kpi card p-2">
+                <div class="v">{{ l.recoverable_kg }}</div>
+                <div class="xs text-secondary">kg recoverable</div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="kpi card p-2">
+                <div class="v">{{ l.value|kes }}</div>
+                <div class="xs text-secondary">estimated value</div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="kpi card p-2">
+                <div class="v">{{ l.co2 }}</div>
+                <div class="xs text-secondary">kg CO₂e avoided</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card">
+        <div class="card-body">
+        {% if match %}<div class="cap">Match score</div><div class="bignum">{{ match }}<small class="text-secondary fs-6">/100</small></div>
+        {% for k,v in parts.items %}<div class="d-flex align-items-center gap-2 small mb-1"><span class="text-capitalize" style="width:90px">{{ k }}</span><div class="progress flex-grow-1" style="height:6px"><div class="progress-bar" data-wp="{{ v|pct }}"></div></div></div>{% endfor %}<hr>{% endif %}
+    {% if l.status == "open" and user.role == "buyer" or l.status == "open" and user.role == "manufacturer" %}<form method="post" action="{% url 'buy' l.pk %}">{% csrf_token %}<button class="btn btn-accent w-100">Order for {{ l.value|kes }}</button></form><div class="xs text-secondary mt-2">Pay with M-Pesa on the next page.</div>
+  {% elif not user.is_authenticated %}<a class="btn btn-accent w-100"
+                                         href="{% url 'login' %}?next={{ request.path }}">Sign in as a buyer to order</a>
+  {% elif user == l.owner and l.status == "open" %}<form method="post" action="{% url 'pickup-request' l.pk %}" class="mb-2">{% csrf_token %}<button class="btn btn-accent w-100">Request a pickup</button></form><form method="post" action="{% url 'listing-cancel' l.pk %}">{% csrf_token %}<button class="btn btn-soft w-100">Cancel listing</button></form>{% endif %}
+</div>
+</div>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% comment %}Prints a form's fields. Usage: include 'partials/fields.html' with form=form{% endcomment %}
+{% for e in form.non_field_errors %}<div class="small text-danger mb-2">{{ e }}</div>{% endfor %}
+{% for f in form.visible_fields %}
+  <div class="mb-3">
+    <label class="form-label small" for="{{ f.id_for_label }}">{{ f.label }}</label>
+    {{ f }}
+    {% if f.help_text %}<div class="xs text-secondary">{{ f.help_text }}</div>{% endif %}
+    {% for e in f.errors %}<div class="small text-danger">{{ e }}</div>{% endfor %}
+  </div>
+{% endfor %}

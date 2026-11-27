@@ -1,0 +1,62 @@
+{% extends "auth_base.html" %}
+{% load ca static %}
+{% block title %}Sign in{% endblock %}
+{% block form %}
+  <h1 class="a-h">{% tr 'Welcome Back!' %}</h1>
+  <p class="a-sub">{% tr 'Sign in to continue where you left off.' %}</p>
+  <div class="a-tabs" id="aTabs" role="tablist">
+    <button type="button"
+            role="tab"
+            class="{% if mode != 'phone' %}on{% endif %}"
+            data-tab="email">{% tr 'Email' %}</button><button type="button"
+                                                              role="tab"
+                                                              class="{% if mode == 'phone' %}on{% endif %}"
+                                                              data-tab="phone">{% tr 'Phone number' %}</button>
+    <i id="ink"></i>
+  </div>
+  <form method="post" class="a-form" novalidate>
+    {% csrf_token %}
+    <input type="hidden"
+           name="mode"
+           id="mode"
+           value="{{ mode|default:'email' }}"><input type="hidden"
+                                                     name="next"
+                                                     value="{{ next }}">
+    <div class="fld">
+      <label for="ident" id="identLabel">{% tr 'Email' %}</label>
+      <div class="fwrap">
+        <input id="ident"
+               name="ident"
+               required
+               autocomplete="username"
+               value="{{ request.POST.ident }}"
+               placeholder="you@example.com">
+      </div>
+    </div>
+    <div class="fld">
+      <div class="fld-row">
+        <label for="pw">{% tr 'Password' %}</label>
+        <a href="{% url 'forgot' %}">{% tr 'Forgot Password?' %}</a>
+      </div>
+      <div class="fwrap">
+        <input id="pw"
+               name="password"
+               type="password"
+               required
+               autocomplete="current-password"
+               placeholder="Enter your password"><button type="button" class="eye2" data-eye aria-label="Show password">{% icon 'eye' %}</button>
+      </div>
+      {% if error %}<div class="ferr">{{ error }}</div>{% endif %}</div>
+    <button class="go" type="submit"><span>{% tr 'Sign In' %}</span><i class="spin"></i></button>
+  </form>
+  <div class="a-or"><span>{% tr 'or' %}</span></div>
+  {% include "accounts/social.html" with verb="Continue" %}
+  <p class="a-alt">{% tr 'New to CircularAI?' %} <a href="{% url 'signup' %}">{% tr 'Sign Up' %}</a></p>
+  {% if debug %}<div class="a-demo"><div class="cap mb-2">Demo accounts · password demo1234</div><div class="d-flex flex-wrap gap-2 justify-content-center">
+    {% for e,l in demo %}<button type="button"
+                                 class="chipb"
+                                 data-demo="{{ e }}">{{ l }}</button>{% endfor %}</div></div>{% endif %}
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'js/auth.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% load static ca %}
+{% block title %}Marketplace{% endblock %}
+{% block head %}
+  {% if view == "map" %}
+    <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
+  {% endif %}
+{% endblock %}
+{% block content %}
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+      <div class="eyebrow">Intelligent Recycling Marketplace</div>
+      <h1 class="h2 mb-0">Sorted material, ready to trade</h1>
+    </div>
+    <div class="btn-group" role="group" aria-label="View"><a class="btn btn-sm {% if view == 'list' %}btn-accent{% else %}btn-soft{% endif %}"
+                                                             href="?{{ qs }}">List</a><a class="btn btn-sm {% if view == 'map' %}btn-accent{% else %}btn-soft{% endif %}"
+                                                                                         href="?{{ qs }}&view=map">Map</a></div></div>
+  <form class="row g-2 mb-2" method="get" role="search">
+    <input type="hidden" name="view" value="{{ view }}">
+    <div class="col-md-4">
+      <label class="visually-hidden" for="q">Search</label><input id="q"
+                                                                  class="form-control"
+                                                                  name="q"
+                                                                  value="{{ f.q }}"
+                                                                  placeholder="Search material, area or note">
+    </div>
+    <div class="col-6 col-md-2"><label class="visually-hidden" for="mat">Material</label><select id="mat" class="form-select" name="material"><option value="">All materials</option>{% for m in materials %}<option value="{{ m.slug }}" {% if f.material == m.slug %}selected{% endif %}>{{ m.name }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><label class="visually-hidden" for="area">Area</label><select id="area" class="form-select" name="area"><option value="">All areas</option>{% for a in areas %}<option {% if f.area == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><label class="visually-hidden" for="sort">Sort</label><select id="sort" class="form-select" name="sort"><option value="new">Newest</option>{% if has_loc %}<option value="near" {% if f.sort == 'near' %}selected{% endif %}>Nearest</option>{% endif %}<option value="value" {% if f.sort == 'value' %}selected{% endif %}>Highest value</option><option value="kg" {% if f.sort == 'kg' %}selected{% endif %}>Most kg</option>{% if user.role == "buyer" or user.role == "manufacturer" %}<option value="match" {% if f.sort == 'match' %}selected{% endif %}>Best match</option>{% endif %}</select></div>
+    <div class="col-6 col-md-2">
+      <button class="btn btn-accent w-100">Filter</button>
+    </div>
+    <div class="col-6 col-md-2">
+      <input class="form-control"
+             type="number"
+             min="0"
+             name="min_kg"
+             value="{{ f.min_kg }}"
+             placeholder="Min kg"
+             aria-label="Minimum kg">
+    </div>
+    <div class="col-6 col-md-2">
+      <input class="form-control"
+             type="number"
+             min="0"
+             name="min_price"
+             value="{{ f.min_price }}"
+             placeholder="Min KES"
+             aria-label="Minimum value">
+    </div>
+    <div class="col-6 col-md-2">
+      <input class="form-control"
+             type="number"
+             min="0"
+             name="max_price"
+             value="{{ f.max_price }}"
+             placeholder="Max KES"
+             aria-label="Maximum value">
+    </div>
+    {% if has_loc %}
+      <div class="col-6 col-md-2">
+        <input class="form-control"
+               type="number"
+               min="1"
+               name="max_km"
+               value="{{ f.max_km }}"
+               placeholder="Within km"
+               aria-label="Maximum distance in km">
+      </div>
+    {% endif %}
+  {% if filtered %}<div class="col-auto align-self-center"><a class="small"
+                                                              href="?view={{ view }}">Clear filters</a></div>{% endif %}</form>
+  <p class="small text-secondary mb-3">{{ total }} listing{{ total|pluralize }}{% if not has_loc %} · <a href="{% url 'login' %}">Sign in</a> and set your location to sort by distance{% endif %}</p>
+  {% if view == "map" %}
+    <div class="card">
+      <div class="card-body p-2">
+        <div class="map-box tall" id="lm"></div>
+      </div>
+    </div>
+  {% else %}
+    <div class="row g-3">
+      {% for l in page %}
+        <div class="col-sm-6 col-lg-4">
+          <a class="card card-hov h-100 text-decoration-none"
+             href="{% url 'listing' l.pk %}">
+            <div class="card-body">
+              <div class="d-flex justify-content-between"><span class="badge badge-soft">{{ l.material.name }}</span>{% if l.match %}<span class="badge badge-soft">Match {{ l.match }}</span>{% endif %}</div>
+              <div class="bignum mt-3" style="font-size:2rem">{{ l.kg }} kg</div><div class="small text-secondary">{{ l.area }}{% if l.dist is not None %} · {{ l.dist }} km{% endif %} · quality {{ l.quality|pct }}</div>
+              <div class="d-flex justify-content-between mt-3 small"><span>Recoverable {{ l.recoverable_kg }} kg</span><b>{{ l.value|kes }}</b></div>
+            </div>
+          </a>
+        </div>
+      {% empty %}
+        <div class="col-12">
+          {% include "partials/empty.html" with title="No listings match" text="Try removing a filter or searching a wider area." cta="Clear filters" href="/marketplace/" %}
+        </div>
+      {% endfor %}
+    </div>
+    {% if page.has_other_pages %}<div class="d-flex gap-2 mt-4">{% if page.has_previous %}<a class="btn btn-soft btn-sm"
+                                                                                             href="?{{ qs }}&page={{ page.previous_page_number }}">Previous</a>{% endif %}<span class="small text-secondary align-self-center">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a class="btn btn-soft btn-sm"
+                                                                                                                                                                                                                                                                                                                       href="?{{ qs }}&page={{ page.next_page_number }}">Next</a>{% endif %}</div>{% endif %}{% endif %}
+{% endblock %}
+{% block scripts %}{% if view == "map" %}<script src="{% static 'vendor/leaflet/leaflet.js' %}"></script><script src="{% static 'js/map.js' %}"></script>{{ map|json_script:"md" }}<script>
+document.addEventListener('DOMContentLoaded',()=>{const D=JSON.parse(JSON.parse(document.getElementById('md').textContent));const m=CAMap.init(document.getElementById('lm'),null,9);const b=[];
+D.pins.forEach(p=>{const k=CAMap.marker(m,p.lat,p.lon,'#17c3b2','',p.label+' · KES '+p.value);k.on('click',()=>location.href='/marketplace/'+p.id+'/');b.push([p.lat,p.lon])});
+if(D.me){CAMap.marker(m,D.me[0],D.me[1],'#111','Me','You');b.push(D.me)}if(b.length)m.fitBounds(b,{padding:[40,40],maxZoom:12})});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "app.html" %}
+
+{% block title %}My payslips{% endblock %}
+
+{% block content %}
+  <div class="eyebrow">Staff</div>
+  <h1 class="h2 mb-3">My payslips</h1>
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Month</th>
+            <th>Gross</th>
+            <th>Deductions</th>
+            <th>Net</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in slips %}
+            <tr>
+              <td>{{ s.period|date:"F Y" }}</td>
+              <td>{{ s.gross|floatformat:2 }}</td>
+              <td>{{ s.deductions|floatformat:2 }}</td>
+              <td><b>{{ s.net|floatformat:2 }}</b></td>
+              <td><span class="badge badge-soft">{{ s.get_status_display }}</span></td>
+              <td class="text-end"><a class="btn btn-sm btn-soft"
+                                      href="{% url 'staff-payslip' s.pk %}">Open</a></td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6">
+                {% include "partials/empty.html" with title="No payslips yet" text="Approved payslips appear here." %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

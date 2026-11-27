@@ -1,0 +1,14 @@
+{% extends "app.html" %}
+{% block title %}Audit logs{% endblock %}
+{% block content %}
+  <div class="eyebrow">Governance</div>
+  <h1 class="h2 mb-3">Audit logs</h1>
+  <div class="alert {% if ok %}alert-success{% else %}alert-danger{% endif %} py-2 small">{% if ok %}Hash chain verified: {{ total }} entries, none altered.{% else %}Hash chain broken at entry #{{ bad }}: the log was modified.{% endif %}</div>
+  <form class="d-flex gap-2 mb-3">
+    <input class="form-control"
+           name="q"
+           value="{{ q }}"
+           placeholder="Filter by action, actor or detail"><button class="btn btn-accent">Filter</button><a class="btn btn-soft" href="?csv=1&q={{ q }}">CSV</a>
+  </form>
+  <div class="card"><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Detail</th><th>IP</th><th>Hash</th></tr></thead><tbody>{% for a in rows %}<tr><td class="text-nowrap">{{ a.created|date:"d M H:i:s" }}</td><td>{{ a.actor }}</td><td class="mono">{{ a.action }}</td><td>{{ a.detail }}</td><td>{{ a.ip }}</td><td class="mono text-secondary">{{ a.hash|slice:":8" }}</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

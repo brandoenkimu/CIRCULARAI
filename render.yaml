@@ -1,0 +1,32 @@
+# Render blueprint: https://render.com/docs/blueprint-spec . Set the secret values in the dashboard (sync: false).
+services:
+  - type: web
+    name: circularai
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    preDeployCommand: python manage.py migrate --noinput
+    startCommand: daphne -b 0.0.0.0 -p $PORT config.asgi:application
+    healthCheckPath: /
+    envVars:
+      - {key: PYTHON_VERSION, value: 3.12.7}
+      - {key: DJANGO_DEBUG, value: "0"}
+      - {key: DJANGO_SECRET_KEY, generateValue: true}
+      - {key: DJANGO_ALLOWED_HOSTS, sync: false}      # e.g. circularai.onrender.com
+      - {key: CSRF_TRUSTED_ORIGINS, sync: false}      # e.g. https://circularai.onrender.com
+      - {key: SITE_URL, sync: false}                  # https://circularai.onrender.com
+      - {key: DB_NAME, sync: false}
+      - {key: DB_USER, sync: false}
+      - {key: DB_PASSWORD, sync: false}
+      - {key: DB_HOST, sync: false}
+      - {key: DB_PORT, value: "6543"}
+      - {key: DB_POOLER_TRANSACTION, value: "1"}
+      - {key: MPESA_CALLBACK_BASE, sync: false}       # same as SITE_URL
+      - {key: MPESA_CONSUMER_KEY, sync: false}
+      - {key: MPESA_CONSUMER_SECRET, sync: false}
+      - {key: MPESA_PASSKEY, sync: false}
+      - {key: MPESA_CALLBACK_SECRET, generateValue: true}
+      - {key: GOOGLE_CLIENT_ID, sync: false}
+      - {key: GOOGLE_CLIENT_SECRET, sync: false}
+      - {key: FACEBOOK_APP_ID, sync: false}
+      - {key: FACEBOOK_APP_SECRET, sync: false}

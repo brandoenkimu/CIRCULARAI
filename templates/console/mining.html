@@ -1,0 +1,23 @@
+{% extends "app.html" %}
+{% block title %}Data mining{% endblock %}
+{% block content %}
+  <div class="eyebrow">Data and AI</div>
+  <h1 class="h2 mb-3">Data mining</h1>
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="d-flex justify-content-between">
+        <div class="cap">k-means clusters of listings (weight, quality, value)</div>
+        <form class="d-flex gap-1">
+          <input class="form-control form-control-sm"
+                 style="width:70px"
+                 type="number"
+                 min="2"
+                 max="6"
+                 name="k"
+                 value="{{ k }}"><button class="btn btn-sm btn-soft">Re-cluster</button>
+        </form>
+      </div>
+      <div class="row g-2 mt-1">{% for c in clusters %}<div class="col-md-4"><div class="card p-3"><b>Cluster {{ c.id }}</b> <span class="small text-secondary">{{ c.size }} listings</span><div class="small mt-1">~{{ c.kg }} kg · quality {{ c.quality }} · KES {{ c.value }}</div><div class="xs text-secondary">{% for m,n in c.materials %}{{ m }} ({{ n }}) {% endfor %}</div></div></div>{% empty %}<div class="small text-secondary">Need more listings.</div>{% endfor %}</div></div></div>
+  <div class="row g-3"><div class="col-lg-6"><div class="card h-100"><div class="card-body"><div class="cap mb-2">Association rules</div>{% for r in rules %}<div class="small py-1">Sellers of <b>{{ r.if }}</b> also sell <b>{{ r.then }}</b> · support {{ r.support }} · confidence {{ r.confidence }} · lift {{ r.lift }}</div>{% empty %}<div class="small text-secondary">No rules at the current thresholds.</div>{% endfor %}</div></div></div>
+    <div class="col-lg-6"><div class="card h-100"><div class="card-body"><div class="cap mb-2">Weight anomalies (|z| ≥ 2)</div>{% for a in anoms %}<div class="small py-1">Listing #{{ a.id }} {{ a.material }}: {{ a.kg }} kg (z {{ a.z }})</div>{% empty %}<div class="small text-secondary">No outliers.</div>{% endfor %}</div></div></div></div>
+{% endblock %}

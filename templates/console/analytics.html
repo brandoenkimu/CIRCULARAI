@@ -1,0 +1,16 @@
+{% extends "app.html" %}
+{% load ca %}
+{% block title %}Analytics{% endblock %}
+{% block content %}
+  <div class="eyebrow">Predictive Waste Analytics</div>
+  <h1 class="h2 mb-3">Analytics</h1>
+  <div class="row g-3"><div class="col-lg-6"><div class="card h-100"><div class="card-body"><div class="cap mb-2">Listed kg by material</div>{% for m in mats %}<div class="d-flex align-items-center gap-2 small mb-1"><span style="width:130px">{{ m.material__name }}</span><div class="progress flex-grow-1" style="height:8px"><div class="progress-bar" data-w="{{ m.kg|bar:max_m }}"></div></div><span>{{ m.kg|floatformat:0 }}</span></div>{% empty %}<div class="small text-secondary">No data.</div>{% endfor %}</div></div></div>
+    <div class="col-lg-6"><div class="card h-100"><div class="card-body"><div class="cap mb-2">Listed kg by area</div>{% for a in areas %}<div class="d-flex align-items-center gap-2 small mb-1"><span style="width:130px">{{ a.area }}</span><div class="progress flex-grow-1" style="height:8px"><div class="progress-bar" data-w="{{ a.kg|bar:max_a }}"></div></div><span>{{ a.kg|floatformat:0 }}</span></div>{% endfor %}</div></div></div>
+    <div class="col-12">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap mb-2">Forecast</div>
+          <p class="small text-secondary">{{ fc.note }}</p>
+          <div class="d-flex flex-wrap gap-2">{% for l,v in fc.history %}<span class="badge badge-soft">{{ l }}: {{ v|floatformat:0 }} kg</span>{% endfor %}{% for l,v in fc.forecast %}<span class="badge bg-warning text-dark">{{ l }} forecast: {{ v|floatformat:0 }} kg</span>{% endfor %}</div></div></div></div>
+    <div class="col-12"><div class="card"><div class="card-body"><div class="cap mb-2">Paid revenue by day (KES)</div>{% for d in daily %}<span class="badge badge-soft me-1">{{ d.d }}: {{ d.v }}</span>{% empty %}<span class="small text-secondary">No paid orders yet.</span>{% endfor %}</div></div></div></div>
+{% endblock %}

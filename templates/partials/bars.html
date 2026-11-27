@@ -1,0 +1,9 @@
+{# Weekly bar chart. Pass series=[(label, value), ...], title, unit. Pure SVG/CSS, no library. #}
+<div class="card h-100">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-baseline">
+      <h2 class="h6 mb-0">{{ title }}</h2>
+      <span class="xs text-secondary">last {{ series|length }} weeks</span>
+    </div>
+    {% if total %}<div class="bars mt-3" role="img" aria-label="{{ title }}">{% for lab, v, pc in series %}<div class="bcol" title="{{ lab }}: {{ v }} {{ unit }}"><div class="bv">{{ v }}</div><div class="bar" data-hv="{{ pc }}"></div><div class="bl">{{ lab }}</div></div>{% endfor %}</div>
+  {% else %}<div class="small text-secondary py-4">No data yet. Activity will appear here as you use the platform.</div>{% endif %}</div></div>

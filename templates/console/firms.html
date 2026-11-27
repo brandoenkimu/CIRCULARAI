@@ -1,0 +1,36 @@
+{% extends "app.html" %}
+{% block title %}Firms{% endblock %}
+{% block content %}
+  <div class="eyebrow">Admin</div>
+  <h1 class="h2 mb-3">Manufacturing firms</h1>
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Firm</th>
+            <th>Owner</th>
+            <th>Area</th>
+            <th>Range</th>
+            <th>Buys</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in firms %}<tr><td><a href="{% url 'firm' f.pk %}">{{ f.name }}</a></td><td>{{ f.owner.email }}</td><td>{{ f.area }}</td><td>{{ f.radius_km }} km</td><td class="small">{% for m in f.materials.all %}{{ m.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</td><td>{% if f.verified %}<span class="badge badge-soft">Verified</span>{% else %}<span class="badge text-bg-warning">Pending</span>{% endif %}</td>
+          <td class="text-end"><form method="post">{% csrf_token %}<input type="hidden" name="firm" value="{{ f.pk }}"><button class="btn btn-sm btn-soft"
+                                                                                                                               name="action"
+                                                                                                                               value="{% if f.verified %}unverify{% else %}verify{% endif %}">{% if f.verified %}Unverify{% else %}Verify{% endif %}</button></form></td></tr>
+{% empty %}
+  <tr>
+    <td colspan="7">
+      {% include "partials/empty.html" with title="No firms registered yet" text="Nothing to show here yet. It will appear as soon as there is activity." %}
+    </td>
+  </tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</div>
+{% endblock %}

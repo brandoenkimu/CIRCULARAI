@@ -1,0 +1,14 @@
+{% comment %}HR links shared by the HR role and administrators.{% endcomment %}
+{% load ca %}
+{% with p=request.resolver_match.url_name %}
+  <a class="{% if p == 'hr-staff' or p == 'hr-staff-edit' %}on{% endif %}"
+     href="{% url 'hr-staff' %}">{% icon 'users' %}Staff</a>
+  <a class="{% if p == 'hr-attendance' %}on{% endif %}"
+     href="{% url 'hr-attendance' %}">{% icon 'pulse' %}Attendance</a>
+  <a class="{% if p == 'hr-payroll' or p == 'hr-payslip' %}on{% endif %}"
+     href="{% url 'hr-payroll' %}">{% icon 'chart' %}Payroll</a>
+  <a class="{% if p == 'hr-jobs' %}on{% endif %}"
+     href="{% url 'hr-jobs' %}">{% icon 'plus' %}Jobs</a>
+  <a class="{% if p == 'hr-applications' %}on{% endif %}"
+     href="{% url 'hr-applications' %}">{% icon 'list' %}Applications</a>
+{% endwith %}

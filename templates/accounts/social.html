@@ -1,0 +1,23 @@
+{% load ca %}
+<div class="soc-list">
+  <a class="soc-btn {% if not providers.google %}disabled{% endif %}"
+     {% if providers.google %}href="{% url 'oauth-start' 'google' %}"{% else %}title="Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to .env to enable" aria-disabled="true"{% endif %}>
+    <svg viewBox="0 0 48 48" width="22" height="22">
+      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.600 0 6.500 5.400 2.600 13.200l7.900 6.100C12.400 13.600 17.700 9.500 24 9.500z" />
+      <path fill="#4285F4" d="M46.100 24.500c0-1.600-.1-3.100-.4-4.500H24v9h12.400c-.5 2.900-2.200 5.400-4.700 7l7.300 5.700c4.300-4 6.800-9.900 6.800-17.200z" />
+      <path fill="#FBBC05" d="M10.500 28.700a14.500 14.500 0 0 1 0-9.400l-7.900-6.100a24 24 0 0 0 0 21.600l7.900-6.100z" />
+      <path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.300-5.700c-2 1.400-4.700 2.300-8.600 2.300-6.300 0-11.600-4.100-13.500-9.800l-7.900 6.100C6.500 42.600 14.600 48 24 48z" />
+    </svg><span>{{ verb }} with Google</span></a>
+    <a class="soc-btn {% if not providers.facebook %}disabled{% endif %}"
+       {% if providers.facebook %}href="{% url 'oauth-start' 'facebook' %}"{% else %}title="Add FACEBOOK_APP_ID and FACEBOOK_APP_SECRET to .env to enable" aria-disabled="true"{% endif %}>
+      <svg viewBox="0 0 48 48" width="22" height="22">
+        <circle cx="24" cy="24" r="22" fill="#1877F2" />
+        <path fill="#fff" d="M26.700 38V26.200h4l.6-4.600h-4.600v-2.900c0-1.300.4-2.200 2.300-2.200h2.400v-4.100c-.4-.1-1.900-.2-3.500-.2-3.500 0-5.800 2.100-5.800 6v3.400h-4v4.600h4V38z" />
+      </svg><span>{{ verb }} with Facebook</span></a>
+      <a class="soc-btn disabled"
+         title="Apple sign-in needs an Apple developer account (planned for the Flutter iOS app)"
+         aria-disabled="true">
+        <svg viewBox="0 0 48 48" width="22" height="22" fill="currentColor">
+          <path d="M33.400 25.400c0-4.200 3.400-6.200 3.600-6.300-2-2.900-5-3.300-6.100-3.300-2.600-.3-5.100 1.500-6.400 1.500-1.300 0-3.400-1.500-5.500-1.500-2.800 0-5.400 1.600-6.900 4.200-2.900 5.100-.7 12.600 2.100 16.700 1.400 2 3 4.200 5.200 4.100 2.100-.1 2.900-1.300 5.400-1.300s3.200 1.300 5.400 1.300c2.200 0 3.700-2 5.100-4 1.600-2.300 2.200-4.500 2.300-4.600-.1 0-4.200-1.600-4.200-6.800zM29.300 13.100c1.100-1.400 1.900-3.300 1.700-5.200-1.600.1-3.600 1.100-4.800 2.500-1 1.200-2 3.200-1.800 5.100 1.800.1 3.700-.9 4.900-2.400z" />
+        </svg><span>{{ verb }} with Apple</span></a>
+      </div>

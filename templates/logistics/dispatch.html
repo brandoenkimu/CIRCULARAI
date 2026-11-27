@@ -1,0 +1,74 @@
+{% extends "app.html" %}
+{% load static ca %}
+{% block title %}Dispatch{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
+{% endblock %}
+{% block content %}
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+      <div class="eyebrow">Admin</div>
+      <h1 class="h2 mb-0">Dispatch and routes</h1>
+    </div>
+    <form method="post" class="d-flex gap-2">{% csrf_token %}<button class="btn btn-accent btn-sm" name="action" value="auto">Auto-assign {{ pending|length }} pending</button><button class="btn btn-soft btn-sm" name="action" value="replan">Re-optimise all routes</button></form></div>
+  <p class="small text-secondary">Requests are spread across collectors by distance, current load and capacity, so no single driver becomes the bottleneck. Override any assignment below.</p>
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="card">
+        <div class="card-body p-2">
+          <div class="map-box tall" id="dmap"></div>
+          <div class="legend d-flex flex-wrap gap-3 p-2 xs">{% for r in rows %}<span><i data-bg="{{ r.color }}"></i>{{ r.cp.user.name }}</span>{% endfor %}<span><i style="background:#e5484d"></i>Unassigned</span></div></div></div></div>
+    <div class="col-lg-4">
+      <div class="card">
+        <div class="card-body">
+          <h2 class="h6">Collector workload</h2>
+          {% for r in rows %}<div class="mb-3"><div class="d-flex justify-content-between small"><span><i class="d-inline-block rounded-circle me-1"
+                                                                                                          style="width:9px;
+                                                                                                                 height:9px"
+                                                                                                          data-bg="{{ r.color }}"></i>{{ r.cp.user.name }} <span class="xs text-secondary">{% stars r.cp.user %}</span>{% if not r.cp.on_duty %} <span class="xs text-secondary">(off duty)</span>{% endif %}</span><span class="text-secondary">{{ r.jobs }} jobs · {{ r.kg }}/{{ r.cp.capacity_kg }} kg</span></div><div class="progress" style="height:6px"><div class="progress-bar" data-w="{{ r.util }}" data-bg="{{ r.color }}"></div></div></div>{% empty %}<p class="small text-secondary">No collectors yet.</p>{% endfor %}</div></div></div></div>
+  <h2 class="h6 mt-4">Pending requests</h2>
+  <div class="card mb-4">
+    <div class="table-responsive">
+      <table class="table mb-0 align-middle">
+        <tbody>
+          {% for p in pending %}<tr><td>#{{ p.pk }} {{ p.listing.material.name }} · {{ p.listing.kg }} kg</td><td>{{ p.listing.area }}</td><td class="small text-secondary">{% if p.suggest.0 %}Suggested: {{ p.suggest.0.user.name }} ({{ p.suggest.1|floatformat:1 }} km){% else %}No collector in range{% endif %}</td>
+          <td class="text-end"><form method="post" class="d-inline-flex gap-1">{% csrf_token %}<input type="hidden" name="action" value="assign"><input type="hidden" name="pickup" value="{{ p.pk }}"><select name="collector" class="form-select form-select-sm">{% for c in collectors %}<option value="{{ c.pk }}"
+                                                                                                                                                                                                                                                                                                    {% if p.suggest.0 and p.suggest.0.user_id == c.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select><button class="btn btn-sm btn-accent">Assign</button></form></td></tr>
+      {% empty %}<tr><td class="text-secondary p-4">Nothing waiting. All requests are assigned.</td></tr>{% endfor %}</tbody></table></div></div>
+<h2 class="h6">Assigned routes</h2>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Collector</th>
+          <th>Stop</th>
+          <th>Pickup</th>
+          <th>Status</th>
+          <th>By</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in active %}<tr><td>{{ p.collector.name }}</td><td>{{ p.stop_order }}</td><td>#{{ p.pk }} {{ p.listing.material.name }} · {{ p.listing.kg }} kg · {{ p.listing.area }}</td><td><span class="badge badge-soft">{{ p.get_status_display }}</span></td><td class="xs text-secondary">{{ p.assigned_by }}</td>
+          <td class="text-end">{% if p.status == "scheduled" %}<form method="post" class="d-inline-flex gap-1">{% csrf_token %}<input type="hidden" name="action" value="assign"><input type="hidden" name="pickup" value="{{ p.pk }}"><select name="collector" class="form-select form-select-sm">{% for c in collectors %}<option value="{{ c.pk }}" {% if c.pk == p.collector_id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select><button class="btn btn-sm btn-soft">Move</button></form>{% endif %}</td></tr>
+        {% empty %}
+          <tr>
+            <td colspan="6">
+              {% include "partials/empty.html" with title="No active routes" text="Nothing to show here yet. It will appear as soon as there is activity." %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'vendor/leaflet/leaflet.js' %}"></script><script src="{% static 'js/map.js' %}"></script>{{ map|json_script:"md" }}<script>
+document.addEventListener('DOMContentLoaded',()=>{const D=JSON.parse(JSON.parse(document.getElementById('md').textContent));const m=CAMap.init(document.getElementById('dmap'),null,8);const b=[];
+D.collectors.forEach(c=>{L.circle([c.lat,c.lon],{radius:c.radius*1000,color:c.color,weight:1,fillOpacity:.03,dashArray:'4'}).addTo(m);CAMap.marker(m,c.lat,c.lon,c.color,'🚚',c.name+(c.duty?'':' (off duty)')+' · '+c.jobs+' jobs');b.push([c.lat,c.lon])});
+D.active.forEach(a=>{CAMap.marker(m,a.lat,a.lon,a.color,'',a.label);b.push([a.lat,a.lon])});
+D.pending.forEach(a=>{CAMap.marker(m,a.lat,a.lon,'#e5484d','!',a.label);b.push([a.lat,a.lon])});
+if(b.length)m.fitBounds(b,{padding:[40,40],maxZoom:12});});
+</script>
+{% endblock %}

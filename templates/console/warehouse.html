@@ -1,0 +1,11 @@
+{% extends "app.html" %}
+{% block title %}Data warehouse{% endblock %}
+{% block content %}
+  <div class="eyebrow">Data and AI</div>
+  <h1 class="h2 mb-1">Data warehouse</h1>
+  <p class="small text-secondary">Fact table with {{ facts }} rows. ETL copies listings into a denormalised star schema for fast OLAP queries.</p>
+  <form method="post" class="mb-3">{% csrf_token %}<button class="btn btn-accent">Run ETL now</button></form>
+  <form class="row g-2 mb-3" method="get"><div class="col-auto"><select name="rows" class="form-select form-select-sm">{% for d in dims %}<option {% if d == rf %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></div><div class="col-auto"><select name="cols" class="form-select form-select-sm">{% for d in dims %}<option {% if d == cf %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></div><div class="col-auto"><select name="measure" class="form-select form-select-sm">{% for d in measures %}<option {% if d == mf %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></div><div class="col-auto"><button class="btn btn-sm btn-soft">Pivot</button> <a class="btn btn-sm btn-soft"
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  href="?rows={{ rf }}&cols={{ cf }}&measure={{ mf }}&csv=1">CSV</a></div></form>
+  <div class="card"><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>{{ rf }} \ {{ cf }}</th>{% for c in cols %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for r,vals in table %}<tr><th>{{ r }}</th>{% for v in vals %}<td>{{ v }}</td>{% endfor %}</tr>{% empty %}<tr><td class="text-secondary p-3">Run the ETL first.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

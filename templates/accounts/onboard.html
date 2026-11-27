@@ -1,0 +1,16 @@
+{% extends "auth_base.html" %}
+{% load ca %}
+{% block title %}Welcome{% endblock %}
+{% block form %}
+  <h1 class="a-h">Almost there, {{ p.name|truncatechars:20 }}</h1>
+  <p class="a-sub">Tell us how you will use CircularAI. Signed in with {{ p.provider|title }} as {{ p.email }}.</p>
+  <form method="post" class="a-form">
+    {% csrf_token %}
+    <div class="fld"><label>I am a</label><div class="role-pick">{% for v,l in roles %}<label class="role-card"><input type="radio"
+                                                                                                                       name="role"
+                                                                                                                       value="{{ v }}"
+                                                                                                                       {% if forloop.first %}checked{% endif %}><span class="rc"><b>{{ l }}</b></span></label>{% endfor %}</div></div>
+    <div class="fld"><label for="area">Area</label><div class="fwrap"><select id="area" name="area" class="form-select border-0 bg-transparent">{% for a in areas %}<option>{{ a }}</option>{% endfor %}</select></div></div>
+    <button class="go" type="submit"><span>Finish and continue</span><i class="spin"></i></button>
+  </form>
+{% endblock %}

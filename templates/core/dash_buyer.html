@@ -1,0 +1,23 @@
+{% extends "app.html" %}
+{% load ca %}
+{% block title %}Matches{% endblock %}
+{% block content %}
+  <div class="eyebrow">Recycler / buyer</div>
+  <h1 class="h2 mb-3">Best matches for you</h1>
+  <div class="row g-3 mb-3">{% for l in top %}<div class="col-md-6 col-xl-4"><a class="card card-hov text-decoration-none h-100"
+                                                                                href="{% url 'listing' l.pk %}"><div class="card-body"><div class="d-flex justify-content-between"><span class="badge badge-soft">{{ l.material.name }}</span><b>{{ l.match }}</b></div><div class="bignum mt-2" style="font-size:1.8rem">{{ l.kg }} kg</div><div class="small text-secondary">{{ l.area }} · {{ l.value|kes }}</div></div></a></div>{% empty %}<div class="text-secondary">No open listings.</div>{% endfor %}</div>
+  <div class="card"><div class="card-body"><div class="cap mb-2">Recent orders · spent {{ spent|kes }}</div>{% for o in orders %}<a class="d-flex justify-content-between small py-1 text-decoration-none"
+                                                                                                                                    href="{% url 'order-detail' o.pk %}"><span>#{{ o.pk }} {{ o.listing.material.name }}</span><span>{{ o.amount|kes }} · {{ o.get_status_display }}</span></a>{% empty %}<div class="small text-secondary">None yet.</div>{% endfor %}</div></div>
+  <div class="row g-3 mt-1">
+    <div class="col-lg-6">
+      {% with series=chart1.0 total=chart1.1 %}
+        {% include "partials/bars.html" with title="Spend per week (KES)" unit="KES" %}
+      {% endwith %}
+    </div>
+    <div class="col-lg-6">
+      {% with series=chart2.0 total=chart2.1 %}
+        {% include "partials/bars.html" with title="Material bought per week (kg)" unit="kg" %}
+      {% endwith %}
+    </div>
+  </div>
+{% endblock %}

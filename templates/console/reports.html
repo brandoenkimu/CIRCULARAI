@@ -1,0 +1,54 @@
+{% extends "app.html" %}
+{% load ca %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+  <div class="d-flex justify-content-between align-items-end mb-3">
+    <div>
+      <div class="eyebrow">Admin</div>
+      <h1 class="h2 mb-0">Reports</h1>
+    </div>
+    <button class="btn btn-soft btn-sm" onclick="print()">Print / save as PDF</button>
+  </div>
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">Money received</div>
+          <div class="bignum" style="font-size:1.7rem">{{ received|kes }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">Collector fees</div>
+          <div class="bignum" style="font-size:1.7rem">{{ collector_fees|kes }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">Platform fees</div>
+          <div class="bignum" style="font-size:1.7rem">{{ fees|kes }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">Owed / paid out</div>
+          <div class="bignum" style="font-size:1.7rem">{{ owed|kes }} / {{ paid|kes }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-body">
+      <h2 class="h6">Download (CSV, opens in Excel)</h2>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-accent btn-sm" href="?file=ledger">Full payment ledger</a><a class="btn btn-soft btn-sm" href="?file=earnings">Earnings per user</a><a class="btn btn-soft btn-sm" href="?file=recovered">Recovered material by month</a><a class="btn btn-soft btn-sm" href="?file=orders">Material orders</a>
+      </div>
+    </div>
+  </div>
+{% endblock %}

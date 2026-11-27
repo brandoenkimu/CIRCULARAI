@@ -1,0 +1,51 @@
+{% extends "app.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+  <div class="eyebrow">Platform</div>
+  <h1 class="h2 mb-3">Users and roles</h1>
+  <details class="card mb-3"><summary class="card-body py-3 fw-semibold" style="cursor:pointer">Add a staff member (they get an email to set their own password)</summary><form method="post" class="card-body row g-2 pt-0">{% csrf_token %}<input type="hidden" name="invite" value="1"><div class="col-md-3"><input class="form-control"
+                                                                                                                                                                                                                                                                                                                       name="name"
+                                                                                                                                                                                                                                                                                                                       placeholder="Full name"
+                                                                                                                                                                                                                                                                                                                       required
+                                                                                                                                                                                                                                                                                                                       aria-label="Full name"></div><div class="col-md-4"><input class="form-control"
+                                                                                                                                                                                                                                                                                                                                                                                 type="email"
+                                                                                                                                                                                                                                                                                                                                                                                 name="email"
+                                                                                                                                                                                                                                                                                                                                                                                 placeholder="name@circularai.app"
+                                                                                                                                                                                                                                                                                                                                                                                 required
+                                                                                                                                                                                                                                                                                                                                                                                 aria-label="Email"></div><div class="col-md-3"><select class="form-select" name="role" aria-label="Role"><option value="support">Support</option><option value="admin">Admin</option><option value="collector">Collector</option><option value="buyer">Buyer</option><option value="manufacturer">Manufacturer</option><option value="generator">Generator</option></select></div><div class="col-md-2"><button class="btn btn-accent w-100">Send invite</button></div></form></details>
+  <form class="row g-2 mb-3" method="get"><div class="col-md-5"><input class="form-control"
+                                                                       name="q"
+                                                                       value="{{ q }}"
+                                                                       placeholder="Search name, email or phone"
+                                                                       aria-label="Search users"></div><div class="col-md-3"><select class="form-select" name="role" aria-label="Role"><option value="">All roles</option>{% for v,l in roles %}<option value="{{ v }}" {% if v == role %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div><div class="col-md-2"><button class="btn btn-soft w-100">Search</button></div></form>
+  <form method="post" id="bulk">{% csrf_token %}<div class="d-flex flex-wrap gap-2 mb-2 align-items-center"><span class="small text-secondary">With selected:</span><button class="btn btn-sm btn-soft" name="bulk" value="suspend">Suspend</button><button class="btn btn-sm btn-soft" name="bulk" value="reinstate">Reinstate</button><button class="btn btn-sm btn-soft" name="bulk" value="verify">Mark email verified</button></div></form>
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>
+              <input type="checkbox"
+                     aria-label="Select all"
+                     onclick="document.querySelectorAll('.sel').forEach(c=>c.checked=this.checked)">
+            </th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Area</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}<tr><td>{% if u != user %}<input class="sel"
+                                                               type="checkbox"
+                                                               name="sel"
+                                                               value="{{ u.pk }}"
+                                                               form="bulk"
+                                                               aria-label="Select {{ u.email }}">{% endif %}</td><td>{{ u.name }}</td><td>{{ u.email }}</td><td>{{ u.area }}</td><td><form method="post" class="d-flex gap-1">{% csrf_token %}<input type="hidden" name="uid" value="{{ u.pk }}"><select name="role"
+                                                                                                                                                                                                                                                                                                         class="form-select form-select-sm"
+                                                                                                                                                                                                                                                                                                         onchange="this.form.submit()"
+                                                                                                                                                                                                                                                                                                         {% if u == user %}disabled{% endif %}>{% for v,l in roles %}<option value="{{ v }}" {% if v == u.role %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></form></td>
+          <td><span class="badge badge-soft">{% if u.is_active %}Active{% else %}Suspended{% endif %}</span></td><td>{% if u != user %}<form method="post">{% csrf_token %}<input type="hidden" name="uid" value="{{ u.pk }}"><button name="toggle" value="1" class="btn btn-sm btn-soft">{% if u.is_active %}Suspend{% else %}Reinstate{% endif %}</button></form> <form method="post" class="d-inline">{% csrf_token %}<button name="resetlink" value="{{ u.pk }}" class="btn btn-sm btn-soft">Send reset link</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div></div>
+    {% endblock %}

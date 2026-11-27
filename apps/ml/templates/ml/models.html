@@ -1,0 +1,39 @@
+{% extends "app.html" %}
+{% load ca %}
+{% block title %}Model training{% endblock %}
+{% block content %}
+  <div class="eyebrow">AI Waste Recognition</div>
+  <h1 class="h2 mb-1">Model training</h1>
+  <p class="small text-secondary">Transfer learning: ImageNet-pretrained MobileNetV2 (frozen) + a trained classifier head. Training data: {{ base_n }} base photos + {{ fb_n }} user-corrected scans.</p>
+  <div class="card mb-3"><div class="card-body"><form method="post"
+                                                      action="{% url 'train-start' %}"
+                                                      class="d-flex gap-2 align-items-end flex-wrap">{% csrf_token %}<div><label class="form-label xs text-secondary mb-0">Epochs</label><input class="form-control form-control-sm"
+                                                                                                                                                                                                style="width:90px"
+                                                                                                                                                                                                type="number"
+                                                                                                                                                                                                name="epochs"
+                                                                                                                                                                                                value="40"
+                                                                                                                                                                                                min="2"
+                                                                                                                                                                                                max="80"></div><button class="btn btn-accent" {% if training %}disabled{% endif %}>{% if training %}Training in progress…{% else %}Train new model{% endif %}</button></form><div class="xs text-secondary mt-2">Runs in the background; progress refreshes automatically. Requires PyTorch on the server (see requirements).</div></div></div>
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>Status</th>
+            <th>Val accuracy</th>
+            <th>Progress</th>
+            <th>Per-class recall</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for v in versions %}<tr data-vid="{{ v.pk }}"><td>{{ v.name }}<div class="xs text-secondary">{{ v.created|date:"d M H:i" }}</div></td><td><span class="badge badge-soft" data-st>{{ v.get_status_display }}</span>{% if v.active %} <span class="badge bg-success">ACTIVE</span>{% endif %}</td><td data-acc>{% if v.val_acc %}{{ v.val_acc|pct }}{% endif %}</td><td data-pg>{{ v.progress }}/{{ v.epochs }}</td>
+          <td class="xs">{% for k,d in v.meta.per_class.items %}{{ k }} {{ d.recall|pct }} · {% endfor %}</td><td>{% if v.status == "ready" and not v.active %}<form method="post" action="{% url 'model-activate' v.pk %}">{% csrf_token %}<button class="btn btn-sm btn-soft">Activate</button></form>{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="6" class="p-4 text-secondary">No models yet. Run <code>python manage.py import_model ml_models/v1 --activate</code> or train one above.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}
+{% block scripts %}
+  {% if training %}
+    <script>const poll=async()=>{const j=await (await fetch("{% url 'train-status' %}")).json();let busy=false;j.items.forEach(v=>{const r=document.querySelector(`[data-vid="${v.id}"]`);if(!r)return;r.querySelector('[data-pg]').textContent=v.progress+'/'+v.epochs;r.querySelector('[data-st]').textContent=v.status;if(v.status==='training')busy=true});busy?setTimeout(poll,3000):location.reload()};poll();</script>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "auth_base.html" %}
+{% load ca %}
+{% block title %}Forgot password{% endblock %}
+{% block form %}
+  <h1 class="a-h">Forgot password?</h1>
+  <p class="a-sub">Enter your email and we will send you a link to choose a new one.</p>
+  {% if sent %}<div class="a-demo" style="text-align:left"><b>Check your inbox.</b><p class="mb-0 small">If an account exists for that address, a reset link is on its way. It can take a minute. In local development the email appears in the terminal running the server.</p></div>
+{% else %}<form method="post" class="a-form" novalidate>{% csrf_token %}<div class="fld"><label for="em">Email</label><div class="fwrap"><input id="em"
+                                                                                                                                                name="email"
+                                                                                                                                                type="email"
+                                                                                                                                                required
+                                                                                                                                                autocomplete="email"
+                                                                                                                                                placeholder="you@example.com"></div></div>
+  <button class="go" type="submit"><span>Send reset link</span><i class="spin"></i></button></form>{% endif %}
+<p class="a-alt"><a href="{% url 'login' %}">Back to sign in</a></p>
+{% endblock %}

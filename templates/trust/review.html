@@ -1,0 +1,14 @@
+{% extends "app.html" %}
+{% block title %}Review{% endblock %}
+{% block content %}
+  <div class="eyebrow">Trust</div>
+  <h1 class="h2 mb-3">Rate {{ other.name }}</h1>
+  <div class="card" style="max-width:520px"><div class="card-body">{% if mine %}<p>You rated {{ other.name }} <b>{{ mine.stars }}/5</b>. {{ mine.comment }}</p><a class="btn btn-soft" href="{{ back }}">Back</a>
+{% else %}<form method="post">{% csrf_token %}<div class="stars mb-3">{% for i in "54321" %}<input type="radio" id="s{{ i }}" name="stars" value="{{ i }}" required><label for="s{{ i }}" title="{{ i }} stars">★</label>{% endfor %}</div>
+    <textarea class="form-control mb-3"
+              name="comment"
+              maxlength="300"
+              rows="3"
+              placeholder="What went well or badly? (optional)"></textarea><button class="btn btn-accent">Submit review</button> <a class="btn btn-soft" href="{{ back }}">Cancel</a></form>{% endif %}</div></div>
+<style>.stars{display:inline-flex;flex-direction:row-reverse;gap:4px}.stars input{display:none}.stars label{font-size:2rem;cursor:pointer;color:var(--mut);transition:color .15s,transform .15s}.stars label:hover,.stars label:hover~label,.stars input:checked~label{color:#f5b301}.stars label:hover{transform:scale(1.15)}</style>
+{% endblock %}

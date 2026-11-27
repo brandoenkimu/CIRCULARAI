@@ -1,0 +1,39 @@
+{% extends "app.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+  <div class="eyebrow">Collector</div>
+  <h1 class="h2 mb-3">Your day on the road</h1>
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-md-4">
+      <div class="card kpi p-3">
+        <div class="cap">Open requests</div>
+        <div class="v">{{ open|length }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4">
+      <div class="card kpi p-3">
+        <div class="cap">Active pickups</div>
+        <div class="v">{{ active|length }}</div>
+      </div>
+    </div>
+    <div class="col-12 col-md-4">
+      <div class="card kpi p-3">
+        <div class="cap">Delivered</div>
+        <div class="v">{{ done }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="card"><div class="card-body"><div class="d-flex justify-content-between"><div class="cap">Requests waiting for a collector</div><a href="{% url 'pickups' %}">All pickups</a></div>{% for p in open %}<div class="d-flex justify-content-between small py-2 border-bottom"><span>{{ p.listing.material.name }} · {{ p.listing.kg }} kg · {{ p.listing.area }}</span><span class="text-secondary">{{ p.generator.name }}</span></div>{% empty %}<div class="small text-secondary py-2">Nothing waiting.</div>{% endfor %}<a class="btn btn-accent mt-3" href="{% url 'routes' %}">Plan my route</a></div></div>
+  <div class="row g-3 mt-1">
+    <div class="col-lg-6">
+      {% with series=chart1.0 total=chart1.1 %}
+        {% include "partials/bars.html" with title="Pickups delivered per week" unit="pickups" %}
+      {% endwith %}
+    </div>
+    <div class="col-lg-6">
+      {% with series=chart2.0 total=chart2.1 %}
+        {% include "partials/bars.html" with title="Fees earned per week (KES)" unit="KES" %}
+      {% endwith %}
+    </div>
+  </div>
+{% endblock %}

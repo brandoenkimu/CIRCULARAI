@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}{% if kind == "sus" %}Usability survey{% else %}What do you need?{% endif %}{% endblock %}
+
+{% block content %}
+  <div class="container-narrow" style="max-width: 760px">
+    {% if kind == "sus" %}
+      <div class="eyebrow">Usability survey</div>
+      <h1 class="h2 mb-2">How easy was CircularAI to use?</h1>
+      <p class="text-secondary">Ten quick statements. 1 = strongly disagree, 5 = strongly agree. It takes two minutes.</p>
+    {% else %}
+      <div class="eyebrow">Help us build the right thing</div>
+      <h1 class="h2 mb-2">Tell us what you need</h1>
+      <p class="text-secondary">For waste generators, collectors, recyclers and manufacturers. No account needed.</p>
+    {% endif %}
+
+    <form method="post">
+      {% csrf_token %}
+      <div style="position: absolute; left: -9999px" aria-hidden="true">
+        <input name="website" tabindex="-1" autocomplete="off">
+      </div>
+
+      {% if kind == "sus" %}
+        {% for n, text in items %}
+          <div class="card mb-2">
+            <div class="card-body py-3">
+              <p class="mb-2">{{ n }}. {{ text }}</p>
+              <div class="d-flex gap-3 flex-wrap">
+                {% for v in "12345" %}
+                  <label class="form-check-label">
+                    <input class="form-check-input"
+                           type="radio"
+                           name="q{{ n }}"
+                           value="{{ v }}"
+                           required>
+                    {{ v }}
+                  </label>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+        <div class="card mb-2">
+          <div class="card-body">
+            <p class="mb-2">Which tasks did you complete?</p>
+            {% for value, label in tasks %}
+              <label class="me-3">
+                <input type="checkbox" name="tasks" value="{{ value }}">
+                {{ label }}
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+      {% else %}
+        <div class="card mb-2">
+          <div class="card-body">
+            <label class="form-label" for="role">I am a</label>
+            <select class="form-select" id="role" name="role">
+              {% for v, l in roles %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+            </select>
+            <label class="form-label mt-3" for="area">Area or town</label>
+            <input class="form-control" id="area" name="area" maxlength="60">
+          </div>
+        </div>
+        <div class="card mb-2">
+          <div class="card-body">
+            <p class="mb-2">My biggest problems (tick any)</p>
+            {% for v, l in problems %}<label class="d-block"><input type="checkbox"
+                                                                    name="problem"
+                                                                    value="{{ v }}"> {{ l }}</label>{% endfor %}
+          </div>
+        </div>
+        <div class="card mb-2">
+          <div class="card-body">
+            <p class="mb-2">Features I would use</p>
+            {% for v, l in features %}<label class="d-block"><input type="checkbox"
+                                                                    name="features"
+                                                                    value="{{ v }}"> {{ l }}</label>{% endfor %}
+          </div>
+        </div>
+        <div class="card mb-2">
+          <div class="card-body">
+            <p class="mb-1">I have a smartphone with internet</p>
+            <label class="me-3">
+              <input type="radio" name="smartphone" value="yes" required>
+              Yes
+            </label>
+            <label>
+              <input type="radio" name="smartphone" value="no">
+              No
+            </label>
+            <p class="mt-3 mb-1">I would pay a small fee per transaction for a safe, tracked sale</p>
+            <label class="me-3">
+              <input type="radio" name="would_pay" value="yes" required>
+              Yes
+            </label>
+            <label class="me-3">
+              <input type="radio" name="would_pay" value="maybe">
+              Maybe
+            </label>
+            <label>
+              <input type="radio" name="would_pay" value="no">
+              No
+            </label>
+          </div>
+        </div>
+      {% endif %}
+
+      <div class="card mb-3">
+        <div class="card-body">
+          <label class="form-label" for="comment">Anything else? (optional)</label>
+          <textarea class="form-control"
+                    id="comment"
+                    name="comment"
+                    rows="3"
+                    maxlength="800"></textarea>
+        </div>
+      </div>
+      <button class="btn btn-accent">Submit</button>
+    </form>
+  </div>
+{% endblock %}

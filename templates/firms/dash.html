@@ -1,0 +1,61 @@
+{% extends "app.html" %}
+{% load ca %}
+{% block title %}Firm overview{% endblock %}
+{% block content %}
+  <div class="eyebrow">Manufacturer</div>
+  <h1 class="h2 mb-1">{{ firm.name }}</h1>
+  <p class="small text-secondary">Serves {{ firm.radius_km }} km around {{ firm.area }} · {% if firm.verified %}<span class="text-success">Verified</span>{% else %}<span class="text-warning">Awaiting verification. You are not in the directory yet.</span>{% endif %}</p>
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">Orders to hand over</div>
+          <div class="bignum" style="font-size:1.7rem">{{ waiting }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">Owed to you</div>
+          <div class="bignum" style="font-size:1.7rem">{{ bal.owed|kes }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">Paid out</div>
+          <div class="bignum" style="font-size:1.7rem">{{ bal.paid|kes }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">Products</div>
+          <div class="bignum" style="font-size:1.7rem">{{ products|length }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="card">
+        <div class="card-body">
+          <h2 class="h6">Material for sale inside your range</h2>
+          {% for l in supply %}<a class="d-flex justify-content-between small py-2 border-top text-decoration-none"
+                                  href="{% url 'listing' l.pk %}"><span>{{ l.material.name }} · {{ l.kg }} kg · {{ l.area }}</span><span class="text-secondary">{{ l.dist }} km · {{ l.value|kes }}</span></a>{% empty %}<div class="small text-secondary">Nothing open within {{ firm.radius_km }} km for the materials you buy. <a href="{% url 'firm-setup' %}">Edit materials or range</a>.</div>{% endfor %}</div></div></div>
+    <div class="col-lg-5"><div class="card mb-3"><div class="card-body"><div class="d-flex justify-content-between"><h2 class="h6">Your products</h2><a class="small" href="{% url 'product-new' %}">Add</a></div>
+      {% for p in products %}<a class="d-flex justify-content-between small py-2 border-top text-decoration-none"
+                                href="{% url 'product-edit' p.pk %}"><span>{{ p.name }}</span><span class="text-secondary">{{ p.price|kes }} · {{ p.stock }} in stock</span></a>{% empty %}<div class="small text-secondary">No products yet.</div>{% endfor %}</div></div>
+      <div class="card"><div class="card-body"><h2 class="h6">Latest product orders</h2>{% for o in incoming %}<a class="d-flex justify-content-between small py-1 text-decoration-none"
+                                                                                                                  href="{% url 'product-order' o.pk %}"><span>#{{ o.pk }} {{ o.qty }} x {{ o.product.name }}</span><span class="text-secondary">{{ o.get_status_display }}</span></a>{% empty %}<div class="small text-secondary">None yet.</div>{% endfor %}</div></div></div></div>
+  <div class="row g-3 mt-1">
+    <div class="col-lg-6">
+      {% with series=chart1.0 total=chart1.1 %}
+        {% include "partials/bars.html" with title="Product sales per week (KES)" unit="KES" %}
+      {% endwith %}
+    </div>
+  </div>
+{% endblock %}

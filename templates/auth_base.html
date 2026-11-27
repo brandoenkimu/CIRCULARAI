@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load static ca %}
+{% comment %} Split-screen auth layout. Child templates fill "form"; set flip=1 for the mirrored (signup) layout. {% endcomment %}
+{% block body %}
+  <div class="auth2 {% block flip %}{% endblock %}">
+    <div class="a-left">
+      <a class="brand a-logo d-flex align-items-center gap-2"
+         href="{% url 'home' %}"><span data-logo style="width:34px;height:34px;display:inline-block"></span><span>Circular<b class="grad">AI</b></span></a>
+      <div class="a-box" id="aBox">
+        {% include "partials/messages.html" %}
+        {% block form %}{% endblock %}
+      </div>
+      <p class="a-secure">{% icon 'shield' %} Passwords hashed (PBKDF2) · lockout after 5 tries · sessions expire when idle</p>
+    </div>
+    <div class="a-right" aria-hidden="true">
+      <div class="a-blob b1"></div>
+      <div class="a-blob b2"></div>
+      <div class="a-cards">
+        <div class="a-track">
+          {% for n,c,i in cards %}<div class="a-card"><div><div class="a-num">{{ n }}</div><div class="a-cap">{{ c }}</div></div><span data-i3="{{ i }}" data-s="92"></span></div>{% endfor %}
+          {% for n,c,i in cards %}<div class="a-card"><div><div class="a-num">{{ n }}</div><div class="a-cap">{{ c }}</div></div><span data-i3="{{ i }}" data-s="92"></span></div>{% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="dropdown auththeme">
+    <button class="iconbtn"
+            data-bs-toggle="dropdown"
+            data-bs-auto-close="outside"
+            aria-label="Themes">{% icon 'palette' %}</button>
+    <div class="dropdown-menu dropdown-menu-end p-3"
+         id="themeMenu"
+         style="width:270px"></div>
+  </div>
+{% endblock %}

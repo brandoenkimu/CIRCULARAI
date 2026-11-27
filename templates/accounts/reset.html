@@ -1,0 +1,25 @@
+{% extends "auth_base.html" %}
+{% load ca static %}
+{% block title %}Reset password{% endblock %}
+{% block form %}
+  {% if bad %}<h1 class="a-h">Link expired</h1><p class="a-sub">This reset link is invalid or was already used.</p><a class="go d-block text-center text-decoration-none"
+                                                                                                                      href="{% url 'forgot' %}"><span>Request a new link</span></a>
+{% else %}<h1 class="a-h">Choose a new password</h1><p class="a-sub">Use at least 8 characters with upper and lower case, a number and a symbol.</p>
+  <form method="post" class="a-form" novalidate>
+    {% csrf_token %}
+    <div class="fld"><label for="np">New password</label><div class="fwrap"><input id="np"
+                                                                                   name="password"
+                                                                                   type="password"
+                                                                                   required
+                                                                                   autocomplete="new-password"><button type="button" class="eye2" data-eye aria-label="Show password">{% icon 'eye' %}</button></div></div>
+    <div class="fld"><label for="cp">Confirm password</label><div class="fwrap"><input id="cp"
+                                                                                       name="confirm"
+                                                                                       type="password"
+                                                                                       required
+                                                                                       autocomplete="new-password"></div>{% if err %}<div class="ferr">{{ err }}</div>{% endif %}</div>
+    <button class="go"
+            type="submit"><span>Change password</span><i class="spin"></i></button></form>{% endif %}
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'js/auth.js' %}"></script>
+{% endblock %}

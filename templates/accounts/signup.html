@@ -1,0 +1,79 @@
+{% extends "auth_base.html" %}
+{% load ca static %}
+{% block title %}Create account{% endblock %}
+{% block flip %}flip{% endblock %}
+{% block form %}
+  <h1 class="a-h">Create Account</h1>
+  <p class="a-sub">Join the circular economy in a minute.</p>
+  <form method="post" class="a-form" novalidate>
+    {% csrf_token %}
+    <div class="row g-3">
+      <div class="col-12 fld">
+        <label for="id_name">Full name</label>
+        <div class="fwrap">
+          <input id="id_name"
+                 name="name"
+                 value="{{ form.name.value|default:'' }}"
+                 maxlength="80"
+                 autocomplete="name"
+                 placeholder="Your full name">
+        </div>
+        <div class="ferr">{{ form.name.errors.0 }}</div>
+      </div>
+      <div class="col-sm-6 fld">
+        <label for="id_email">Email</label>
+        <div class="fwrap">
+          <input id="id_email"
+                 name="email"
+                 type="email"
+                 value="{{ form.email.value|default:'' }}"
+                 autocomplete="email"
+                 placeholder="you@example.com">
+        </div>
+        <div class="ferr">{{ form.email.errors.0 }}</div>
+      </div>
+      <div class="col-sm-6 fld">
+        <label for="id_phone">Phone (optional)</label>
+        <div class="fwrap">
+          <span class="pre">+254</span><input id="id_phone"
+                                              name="phone"
+                                              type="tel"
+                                              value="{{ form.phone.value|default:'' }}"
+                                              placeholder="700 000 000">
+        </div>
+        <div class="ferr">{{ form.phone.errors.0 }}</div>
+      </div>
+    </div>
+    <div class="fld">
+      <label>I am a</label>
+      <div class="role-pick">
+      {% for v,l,i in roles3 %}<label class="role-card"><input type="radio"
+                                                               name="role"
+                                                               value="{{ v }}"
+                                                               {% if forloop.first %}checked{% endif %}><span class="rc"><b>{{ l }}</b></span></label>{% endfor %}</div></div>
+      <div class="fld"><label for="id_password">Password</label><div class="fwrap"><input id="id_password"
+                                                                                          name="password"
+                                                                                          type="password"
+                                                                                          autocomplete="new-password"
+                                                                                          placeholder="Create a password"><button type="button" class="eye2" data-eye aria-label="Show password">{% icon 'eye' %}</button></div>
+        <div class="rules"><span data-r="len">8+ characters</span><span data-r="case">Upper and lower case</span><span data-r="num">A number</span><span data-r="sym">A symbol</span></div><div class="ferr">{{ form.password.errors.0 }}{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div></div>
+      <div class="fld">
+        <label for="id_confirm">Confirm password</label>
+        <div class="fwrap">
+          <input id="id_confirm"
+                 name="confirm"
+                 type="password"
+                 autocomplete="new-password"
+                 placeholder="Repeat your password">
+        </div>
+        <div class="ferr">{{ form.confirm.errors.0 }}</div>
+      </div>
+      <label class="agree"><input id="id_terms" name="terms" type="checkbox"> <span>I agree to the <a href="{% url 'terms' %}" target="_blank">Terms of Service</a> and <a href="{% url 'privacy' %}" target="_blank">Privacy Policy</a></span></label><div class="ferr">{{ form.terms.errors.0 }}</div>
+      <button class="go" type="submit"><span>Sign Up</span><i class="spin"></i></button>
+    </form>
+    <div class="a-or"><span>or</span></div>{% include "accounts/social.html" with verb="Sign up" %}
+    <p class="a-alt">Already have an account? <a href="{% url 'login' %}">Sign In</a></p>
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'js/auth.js' %}"></script>
+{% endblock %}

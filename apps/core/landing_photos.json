@@ -1,0 +1,128 @@
+[
+ {
+  "file": "paper_12.jpg",
+  "truth": "paper",
+  "pred": "paper",
+  "conf": 85,
+  "ok": true
+ },
+ {
+  "file": "paper_11.jpg",
+  "truth": "paper",
+  "pred": "paper",
+  "conf": 37,
+  "ok": true
+ },
+ {
+  "file": "plastic_13.jpg",
+  "truth": "plastic",
+  "pred": "plastic",
+  "conf": 94,
+  "ok": true
+ },
+ {
+  "file": "paper_10.jpg",
+  "truth": "paper",
+  "pred": "paper",
+  "conf": 81,
+  "ok": true
+ },
+ {
+  "file": "cardboard_3.jpg",
+  "truth": "cardboard",
+  "pred": "cardboard",
+  "conf": 98,
+  "ok": true
+ },
+ {
+  "file": "cardboard_1.jpg",
+  "truth": "cardboard",
+  "pred": "paper",
+  "conf": 75,
+  "ok": false
+ },
+ {
+  "file": "trash_17.jpg",
+  "truth": "trash",
+  "pred": "trash",
+  "conf": 54,
+  "ok": true
+ },
+ {
+  "file": "plastic_14.jpg",
+  "truth": "plastic",
+  "pred": "plastic",
+  "conf": 99,
+  "ok": true
+ },
+ {
+  "file": "glass_4.jpg",
+  "truth": "glass",
+  "pred": "glass",
+  "conf": 95,
+  "ok": true
+ },
+ {
+  "file": "cardboard_2.jpg",
+  "truth": "cardboard",
+  "pred": "cardboard",
+  "conf": 97,
+  "ok": true
+ },
+ {
+  "file": "plastic_15.jpg",
+  "truth": "plastic",
+  "pred": "plastic",
+  "conf": 86,
+  "ok": true
+ },
+ {
+  "file": "metal_9.jpg",
+  "truth": "metal",
+  "pred": "trash",
+  "conf": 45,
+  "ok": false
+ },
+ {
+  "file": "metal_8.jpg",
+  "truth": "metal",
+  "pred": "metal",
+  "conf": 92,
+  "ok": true
+ },
+ {
+  "file": "metal_7.jpg",
+  "truth": "metal",
+  "pred": "metal",
+  "conf": 79,
+  "ok": true
+ },
+ {
+  "file": "glass_6.jpg",
+  "truth": "glass",
+  "pred": "glass",
+  "conf": 81,
+  "ok": true
+ },
+ {
+  "file": "glass_5.jpg",
+  "truth": "glass",
+  "pred": "glass",
+  "conf": 95,
+  "ok": true
+ },
+ {
+  "file": "trash_18.jpg",
+  "truth": "trash",
+  "pred": "paper",
+  "conf": 77,
+  "ok": false
+ },
+ {
+  "file": "trash_16.jpg",
+  "truth": "trash",
+  "pred": "trash",
+  "conf": 94,
+  "ok": true
+ }
+]

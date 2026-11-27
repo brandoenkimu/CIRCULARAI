@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Recycling certificate{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-end gap-2 mb-3 no-print">
+    <button class="btn btn-soft" onclick="window.print()">Print / save as PDF</button>
+    {% if token %}
+      <a class="btn btn-soft" href="{% url 'certificate-verify' token %}">Shareable link</a>
+    {% endif %}
+  </div>
+  <div class="card certificate text-center mx-auto" style="max-width: 760px">
+    <div class="card-body p-5">
+      <div class="eyebrow">CircularAI</div>
+      <h1 class="h2 mb-3">Certificate of recycling impact</h1>
+      <p class="text-secondary mb-1">This certifies that</p>
+      <p class="display-6 mb-3">{{ who }}</p>
+      <p>helped recover</p>
+      <p class="display-5 mb-0">{{ recovered_kg }} kg</p>
+      <p class="text-secondary">of recyclable material, avoiding about <b>{{ co2 }} kg CO₂e</b>.</p>
+      <p class="small text-secondary mb-0">
+        Issued {{ date }}{% if verified %} · signature verified{% endif %}
+      </p>
+    </div>
+  </div>
+{% endblock %}

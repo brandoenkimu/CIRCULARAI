@@ -1,0 +1,106 @@
+{% extends "app.html" %}
+
+{% block title %}Payslip {{ slip.period|date:"F Y" }}{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+    <h1 class="h2 mb-0">Payslip</h1>
+    <div class="d-flex gap-2">
+      <button class="btn btn-soft" onclick="window.print()">Print / save as PDF</button>
+      {% if hr %}<a class="btn btn-soft"
+                    href="{% url 'hr-payroll' %}?month={{ slip.period|date:'Y-m' }}">Back</a>{% endif %}
+    </div>
+  </div>
+
+  <div class="card payslip">
+    <div class="card-body">
+      <div class="d-flex justify-content-between flex-wrap gap-2">
+        <div>
+          <b class="h5">CircularAI</b>
+          <div class="small text-secondary">Payslip for {{ slip.period|date:"F Y" }}</div>
+        </div>
+        <div class="text-end small">
+          <div>{{ slip.user.name }}</div>
+          <div class="text-secondary">{{ profile.employee_no }} · {{ profile.job_title }}</div>
+        </div>
+      </div>
+      <hr>
+      <div class="row g-4">
+        <div class="col-md-6">
+          <h2 class="h6">Earnings</h2>
+          <table class="table table-sm">
+            <tr>
+              <td>Basic salary</td>
+              <td class="text-end">{{ slip.basic|floatformat:2 }}</td>
+            </tr>
+            <tr>
+              <td>Allowances</td>
+              <td class="text-end">{{ slip.allowances|floatformat:2 }}</td>
+            </tr>
+            <tr>
+              <th>Gross pay</th>
+              <th class="text-end">{{ slip.gross|floatformat:2 }}</th>
+            </tr>
+          </table>
+        </div>
+        <div class="col-md-6">
+          <h2 class="h6">Deductions</h2>
+          <table class="table table-sm">
+            <tr>
+              <td>PAYE</td>
+              <td class="text-end">{{ slip.paye|floatformat:2 }}</td>
+            </tr>
+            <tr>
+              <td>NSSF</td>
+              <td class="text-end">{{ slip.nssf|floatformat:2 }}</td>
+            </tr>
+            <tr>
+              <td>SHIF</td>
+              <td class="text-end">{{ slip.shif|floatformat:2 }}</td>
+            </tr>
+            <tr>
+              <td>Housing levy</td>
+              <td class="text-end">{{ slip.housing_levy|floatformat:2 }}</td>
+            </tr>
+            <tr>
+              <td>Other</td>
+              <td class="text-end">{{ slip.other_deductions|floatformat:2 }}</td>
+            </tr>
+            <tr>
+              <th>Total deductions</th>
+              <th class="text-end">{{ slip.deductions|floatformat:2 }}</th>
+            </tr>
+          </table>
+        </div>
+      </div>
+      <div class="d-flex justify-content-between align-items-center border-top pt-3">
+        <span class="h5 mb-0">Net pay (KES)</span>
+        <span class="h4 mb-0">{{ slip.net|floatformat:2 }}</span>
+      </div>
+      <p class="small text-secondary mt-3 mb-0">
+        {% if slip.status == "paid" %}Paid {{ slip.paid_at|date:"j M Y H:i" }}, reference {{ slip.reference }}.
+{% else %}Status: {{ slip.get_status_display }}.{% endif %}
+{% if slip.notes %}{{ slip.notes }}{% endif %}
+  </p>
+  </div>
+  </div>
+
+  {% if hr and slip.status != "paid" and not own %}
+    <div class="card mt-3 no-print">
+      <div class="card-body">
+        {% if slip.status == "approved" %}
+          <form method="post" class="d-flex gap-2">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="pay">
+            <input class="form-control"
+                   name="reference"
+                   placeholder="M-Pesa or bank reference"
+                   required
+                   minlength="6">
+            <button class="btn btn-accent">Mark paid</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}

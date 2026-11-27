@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}{{ job.title }}{% endblock %}
+
+{% block content %}
+  <a class="small" href="{% url 'careers' %}">All positions</a>
+  <h1 class="h2 mt-2">{{ job.title }}</h1>
+  <p class="text-secondary">
+    {{ job.get_employment_type_display }} · {{ job.location }}
+    {% if job.deadline %}· apply by {{ job.deadline }}{% endif %}
+  </p>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <h2 class="h6">About the role</h2>
+      <p style="white-space: pre-line">{{ job.description }}</p>
+      {% if job.requirements %}
+        <h2 class="h6">Requirements</h2>
+        <p style="white-space: pre-line">{{ job.requirements }}</p>
+      {% endif %}
+    </div>
+    <div class="col-lg-5">
+      <div class="card">
+        <div class="card-body">
+          {% if job.accepting %}
+            <h2 class="h6">Apply</h2>
+            <form method="post">
+              {% csrf_token %}
+              <div style="position: absolute; left: -9999px" aria-hidden="true">
+                <input name="website" tabindex="-1" autocomplete="off">
+              </div>
+              {% include "partials/fields.html" with form=form %}
+              <button class="btn btn-accent w-100">Send application</button>
+            </form>
+          {% else %}
+            <p class="mb-0">Applications for this position are closed.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends "app.html" %}
+
+{% block title %}Payroll{% endblock %}
+
+{% block content %}
+  <div class="eyebrow">HR</div>
+  <h1 class="h2 mb-3">Payroll, {{ month|date:"F Y" }}</h1>
+
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <form class="d-flex gap-2" method="get">
+      <input class="form-control w-auto"
+             type="month"
+             name="month"
+             value="{{ month|date:'Y-m' }}"
+             aria-label="Month">
+      <button class="btn btn-soft">Show</button>
+    </form>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="month" value="{{ month|date:'Y-m' }}">
+      <button class="btn btn-accent" name="generate" value="1">Create draft payslips for active staff</button>
+    </form>
+  </div>
+  <p class="small text-secondary">
+    Statutory deductions (PAYE, NSSF, SHIF, housing levy) are entered by hand on each draft, using the current
+    KRA, NSSF and SHA rates. Approving or paying your own payslip is blocked on purpose.
+  </p>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Staff</th>
+            <th>Gross</th>
+            <th>Deductions</th>
+            <th>Net</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in slips %}
+            <tr>
+              <td>{{ s.user.name }}</td>
+              <td>{{ s.gross|floatformat:2 }}</td>
+              <td>{{ s.deductions|floatformat:2 }}</td>
+              <td><b>{{ s.net|floatformat:2 }}</b></td>
+              <td><span class="badge badge-soft">{{ s.get_status_display }}</span></td>
+              <td class="text-end">
+                <a class="btn btn-sm btn-soft" href="{% url 'hr-payslip' s.pk %}">
+                  {% if s.status == "draft" %}Edit{% else %}Open{% endif %}
+                </a>
+                {% if s.status == "draft" and s.user_id != user.pk %}
+                  <form method="post" action="{% url 'hr-payslip' s.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-accent" name="action" value="approve">Approve</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6">
+                {% include "partials/empty.html" with title="No payslips for this month" text="Create the drafts, edit deductions, then approve." %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        {% if count %}
+          <tfoot>
+            <tr>
+              <th colspan="3">Total net ({{ count }} payslips)</th>
+              <th colspan="3">KES {{ net_total|floatformat:2 }}</th>
+            </tr>
+          </tfoot>
+        {% endif %}
+      </table>
+    </div>
+  </div>
+{% endblock %}

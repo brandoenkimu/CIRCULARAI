@@ -1,0 +1,60 @@
+{% extends "app.html" %}
+
+{% block title %}Jobs{% endblock %}
+
+{% block content %}
+  <div class="eyebrow">HR</div>
+  <h1 class="h2 mb-3">Open positions</h1>
+
+  <details class="card mb-3">
+    <summary class="card-body py-3 fw-semibold" style="cursor: pointer">Post a new position</summary>
+    <form method="post" class="card-body pt-0">
+      {% csrf_token %}
+      {% include "partials/fields.html" with form=form %}
+      <button class="btn btn-accent">Publish</button>
+    </form>
+  </details>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Account type</th>
+            <th>Deadline</th>
+            <th>Applicants</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for j in jobs %}
+            <tr>
+              <td>{{ j.title }}</td>
+              <td>{{ j.role }}</td>
+              <td>{{ j.deadline|default:"-" }}</td>
+              <td><a href="{% url 'hr-applications' %}?job={{ j.pk }}">{{ j.n }}</a></td>
+              <td><span class="badge badge-soft">{{ j.get_status_display }}</span></td>
+              <td class="text-end">
+                {% if j.status == "open" %}
+                  <form method="post" class="d-inline">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-soft" name="close" value="{{ j.pk }}">Close</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6">
+                {% include "partials/empty.html" with title="No positions yet" text="Post one and it appears on the public careers page." %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <p class="small mt-2"><a href="{% url 'careers' %}">View the public careers page</a></p>
+{% endblock %}

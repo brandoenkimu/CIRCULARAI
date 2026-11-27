@@ -1,0 +1,62 @@
+{% extends "app.html" %}
+{% load ca %}
+{% block title %}Admin overview{% endblock %}
+{% block content %}
+  <div class="eyebrow">Platform</div>
+  <h1 class="h2 mb-3">Command centre</h1>
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-xl-3">
+      <div class="card kpi p-3">
+        <div class="cap">Users</div>
+        <div class="v">{{ users }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="card kpi p-3">
+        <div class="cap">Open listings</div>
+        <div class="v">{{ open_listings }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="card kpi p-3">
+        <div class="cap">Scans</div>
+        <div class="v">{{ scans }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="card kpi p-3">
+        <div class="cap">Open errors</div>
+        <div class="v">{{ open_errors }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="row g-3">
+    <div class="col-lg-4">
+      <div class="card agent h-100">
+        <div class="card-body d-flex gap-3 align-items-center">
+          <canvas data-orb="{% if model %}running{% else %}idle{% endif %}"
+                  width="120"
+                  height="120"
+                  style="width:92px;
+                         height:92px"
+                  aria-hidden="true"></canvas>
+          <div><div class="cap">Waste classifier</div>{% if model %}<span class="stag run">RUNNING</span><div class="bignum" style="font-size:2rem">{{ model.val_acc|pct }}</div><div class="xs text-secondary">validation accuracy · {{ model.name }}</div>{% else %}<span class="stag idle">IDLED</span><div class="xs text-secondary mt-2">No active model. <a href="{% url 'models' %}">Train one</a></div>{% endif %}</div></div></div></div>
+    <div class="col-lg-8">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="shead"><span class="cap">Audit events per hour</span><span class="cap">last 12 h</span></div>
+          <div class="d-flex align-items-end gap-1" style="height:120px">
+            {% for v in per_hour %}
+              <div class="flex-fill rounded-top"
+                   title="{{ v }}"
+                   style="background:var(--a1);
+                          opacity:.75;
+                          min-height:3px"
+                   data-h="{{ v|bar:max_hour }}"></div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-12"><div class="card"><div class="card-body"><div class="shead"><span class="cap">Recent activity</span><a class="small" href="{% url 'admin-audit' %}">Full log</a></div>{% for a in recent %}<div class="d-flex justify-content-between small py-1 border-bottom"><span><span class="mono">{{ a.action }}</span> {{ a.detail|truncatechars:60 }}</span><span class="text-secondary">{{ a.actor }} · {{ a.created|timesince }} ago</span></div>{% empty %}<div class="small text-secondary">No events.</div>{% endfor %}</div></div></div></div>
+{% endblock %}

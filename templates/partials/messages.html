@@ -1,0 +1,12 @@
+{% for m in messages %}<div class="alert alert-{% if m.tags == 'error' %}danger{% elif m.tags == 'success' %}success{% else %}info{% endif %} py-2 small"
+                            role="alert">{{ m }}</div>{% endfor %}
+{% if user.is_authenticated and not user.email_verified %}<div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 small"
+                                                               role="status">Please confirm your email ({{ user.email }}) to unlock payments.
+  <form method="post" action="{% url 'verify-resend' %}" class="ms-auto">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-sm btn-soft">Resend link</button></form></div>{% endif %}
+{% if sus_due %}
+  <div class="alert alert-info d-flex flex-wrap align-items-center gap-2 small"
+       role="status">
+    You have been using CircularAI for a few days. Two minutes to rate how easy it is?
+    <a class="btn btn-sm btn-soft ms-auto" href="{% url 'survey' 'sus' %}">Take the survey</a>
+  </div>
+{% endif %}

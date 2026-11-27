@@ -1,0 +1,96 @@
+{% load ca %}
+{% with u=request.resolver_match.url_name %}
+  <header class="nav-wrap">
+    <nav class="pillnav" aria-label="Main">
+      <a class="brand" href="{% url 'home' %}"><span data-logo
+                                                     style="width:32px;
+                                                            height:32px;
+                                                            display:inline-block"></span><span>Circular<b class="grad">AI</b></span></a>
+      <button class="navtoggle d-lg-none"
+              type="button"
+              data-bs-toggle="collapse"
+              data-bs-target="#navmenu"
+              aria-controls="navmenu"
+              aria-expanded="false"
+              aria-label="Menu">
+        <span></span><span></span><span></span>
+      </button>
+      <div class="collapse navmenu" id="navmenu">
+        <ul class="navlinks">
+          <li class="dropdown hov">
+            <button class="navlink dropdown-toggle {% if u == 'marketplace' or u == 'scan' %}on{% endif %}"
+                    data-bs-toggle="dropdown"
+                    aria-expanded="false">{% tr 'Platform' %}</button>
+            <div class="dropdown-menu ddm"><a class="ddi" href="{% url 'marketplace' %}"><span class="ddic">{% icon 'store' %}</span><span><b>{% tr 'Marketplace' %}</b><small>Buy and sell sorted recyclables</small></span></a>
+              <a class="ddi" href="{% url 'products' %}"><span class="ddic">{% icon 'box' %}</span><span><b>{% tr 'Reusable products' %}</b><small>Made from recycled material</small></span></a>
+              <a class="ddi" href="{% url 'firms' %}"><span class="ddic">{% icon 'map' %}</span><span><b>{% tr 'Manufacturing firms' %}</b><small>Find firms that serve your area</small></span></a>
+              <a class="ddi"
+                 href="{% if user.is_authenticated %}{% url 'scan' %}{% else %}{% url 'login' %}?next=/scan/{% endif %}"><span class="ddic">{% icon 'scan' %}</span><span><b>{% tr 'AI scan' %}</b><small>Identify waste with your camera</small></span></a>
+              <a class="ddi" href="{% url 'impact' %}"><span class="ddic">{% icon 'leaf' %}</span><span><b>{% tr 'Impact' %}</b><small>Recovered kg and CO₂ saved</small></span></a></div></li>
+            <li class="dropdown hov">
+              <button class="navlink dropdown-toggle {% if u == 'how' %}on{% endif %}"
+                      data-bs-toggle="dropdown"
+                      aria-expanded="false">{% tr 'Solutions' %}</button>
+              <div class="dropdown-menu ddm"><a class="ddi" href="{% url 'how' %}#generators"><span class="ddic">{% icon 'home' %}</span><span><b>For households and businesses</b><small>Scan, list and get paid</small></span></a>
+                <a class="ddi" href="{% url 'how' %}#collectors"><span class="ddic">{% icon 'truck' %}</span><span><b>For collectors</b><small>Smart routes on a live map</small></span></a>
+                <a class="ddi" href="{% url 'how' %}#buyers"><span class="ddic">{% icon 'box' %}</span><span><b>For recyclers</b><small>Verified supply, M-Pesa checkout</small></span></a></div></li>
+              <li><a class="navlink {% if u == 'how' %}on{% endif %}"
+                     href="{% url 'how' %}">{% tr 'How it works' %}</a></li>
+              <li class="dropdown hov">
+                <button class="navlink dropdown-toggle {% if u == 'support' or u == 'terms' %}on{% endif %}"
+                        data-bs-toggle="dropdown"
+                        aria-expanded="false">{% tr 'Resources' %}</button>
+                <div class="dropdown-menu ddm"><a class="ddi" href="{% url 'support' %}"><span class="ddic">{% icon 'chat' %}</span><span><b>{% tr 'Support' %}</b><small>Talk to the team</small></span></a>
+                  <a class="ddi" href="{% url 'help' %}"><span class="ddic">{% icon 'help' %}</span><span><b>Help centre</b><small>Answers to common questions</small></span></a>
+                  <a class="ddi" href="{% url 'careers' %}"><span class="ddic">{% icon 'users' %}</span><span><b>Careers</b><small>Join the team</small></span></a>
+                  <a class="ddi" href="{% url 'terms' %}"><span class="ddic">{% icon 'list' %}</span><span><b>{% tr 'Terms and privacy' %}</b><small>How we handle your data</small></span></a></div></li>
+                {% if user.is_authenticated %}
+                  <li class="dropdown hov">
+                    <button class="navlink dropdown-toggle {% if u == 'dashboard' or 'dash-' in u %}on{% endif %}"
+                            data-bs-toggle="dropdown"
+                            aria-expanded="false">{% tr 'My workspace' %}</button>
+                    <div class="dropdown-menu ddm"><a class="ddi" href="{% url 'dashboard' %}"><span class="ddic">{% icon 'home' %}</span><span><b>{% tr 'Dashboard' %}</b><small>Your {{ user.get_role_display|lower }} overview</small></span></a>
+                      {% if user.role == "generator" or user.role == "collector" or user.role == "admin" %}<a class="ddi" href="{% url 'pickups' %}"><span class="ddic">{% icon 'truck' %}</span><span><b>{% tr 'Pickups' %}</b><small>Requests and status</small></span></a>{% endif %}
+                      {% if user.role == "collector" %}<a class="ddi" href="{% url 'routes' %}"><span class="ddic">{% icon 'route' %}</span><span><b>{% tr 'Route planner' %}</b><small>Today's stops on a map</small></span></a>{% endif %}
+                      {% if user.role == "admin" %}<a class="ddi" href="{% url 'admin-dispatch' %}"><span class="ddic">{% icon 'route' %}</span><span><b>{% tr 'Dispatch' %}</b><small>Assign collectors to routes</small></span></a>{% endif %}</div></li>{% endif %}
+              </ul>
+              <div class="navright">
+                <a class="iconbtn fw-semibold small"
+                   href="/lang/{% if LANG == 'sw' %}en{% else %}sw{% endif %}/?next={{ request.path }}"
+                   aria-label="Change language"
+                   title="{% if LANG == 'sw' %}English{% else %}Kiswahili{% endif %}">{% if LANG == "sw" %}EN{% else %}SW{% endif %}</a><button class="iconbtn" id="muteBtn" type="button" aria-label="Toggle sounds"></button>
+                <div class="dropdown">
+                  <button class="iconbtn"
+                          data-bs-toggle="dropdown"
+                          data-bs-auto-close="outside"
+                          aria-label="Themes">{% icon 'palette' %}</button>
+                  <div class="dropdown-menu dropdown-menu-end p-3"
+                       id="themeMenu"
+                       style="width:270px"></div>
+                </div>
+                {% if user.is_authenticated %}
+                  <a class="iconbtn position-relative"
+                     href="{% url 'notifications' %}"
+                     aria-label="Notifications">{% icon 'bell' %}<span id="noteBadge"
+                                                                       class="badge rounded-pill bg-danger position-absolute top-0 start-100 translate-middle"
+                                                                       {% if not unread_notes %}hidden{% endif %}>{{ unread_notes }}</span></a>
+                  <div class="dropdown">
+                    <button class="avatar border-0"
+                            data-bs-toggle="dropdown"
+                            aria-label="Account">{{ user.name|slice:":1"|upper }}</button>
+                    <div class="dropdown-menu dropdown-menu-end p-2 ddm"
+                         style="min-width:220px">
+                      <div class="px-2 pb-2 small">
+                        <b>{{ user.name }}</b>
+                        <div class="xs text-secondary">{{ user.get_role_display }}</div>
+                      </div>
+                      <a class="dropdown-item" href="{% url 'dashboard' %}">{% tr 'Dashboard' %}</a><a class="dropdown-item" href="{% url 'profile' %}">{% tr 'Profile and password' %}</a>
+                      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="dropdown-item">Sign out</button></form></div></div>
+                {% else %}
+                  <a class="navlink px-2" href="{% url 'login' %}">{% tr 'Log in' %}</a><a class="pillbtn" href="{% url 'signup' %}">{% tr 'Get started' %}</a>
+                {% endif %}
+              </div>
+            </div>
+          </nav>
+        </header>
+{% endwith %}

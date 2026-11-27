@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}How it works{% endblock %}
+{% block content %}
+  <div class="eyebrow">How it works</div>
+  <h1 class="display-6 mb-4">From photo to payment in five steps</h1>
+  <div class="row g-3">{% for t,d in steps %}<div class="col-md-6 col-lg-4"><div class="card h-100"><div class="card-body"><div class="a-num">{{ forloop.counter }}</div><h2 class="h5">{{ t }}</h2><p class="small text-secondary mb-0">{{ d }}</p></div></div></div>{% endfor %}</div>
+
+  <h2 class="h4 mt-5 mb-3">Who it is for</h2>
+  <div class="row g-3">
+    <div class="col-md-4" id="generators">
+      <div class="card h-100">
+        <div class="card-body">
+          <h3 class="h6">Households and businesses</h3>
+          <p class="small text-secondary mb-0">Scan an item with your camera, see its material and recovery value, list it, and request a pickup from a collector near you.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4" id="collectors">
+      <div class="card h-100">
+        <div class="card-body">
+          <h3 class="h6">Collectors</h3>
+          <p class="small text-secondary mb-0">Receive pickups matched to your location and vehicle capacity, follow an optimised route on a live map, and mark each stop as you go.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4" id="buyers">
+      <div class="card h-100">
+        <div class="card-body">
+          <h3 class="h6">Recyclers and buyers</h3>
+          <p class="small text-secondary mb-0">Browse verified, sorted material, pay with M-Pesa, and chat with the people involved in your order.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <h2 class="h4 mt-5 mb-2" id="impact">Impact</h2>
+  <p class="text-secondary">Every kilogram that is sorted and recovered instead of dumped is counted on the home page and on your dashboard, along with the CO₂ it avoids.</p>
+{% endblock %}

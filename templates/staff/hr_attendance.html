@@ -1,0 +1,79 @@
+{% extends "app.html" %}
+
+{% block title %}Attendance{% endblock %}
+
+{% block content %}
+  <div class="eyebrow">HR</div>
+  <h1 class="h2 mb-3">Attendance, {{ month|date:"F Y" }}</h1>
+
+  <form class="d-flex gap-2 mb-3" method="get">
+    <input class="form-control w-auto"
+           type="month"
+           name="month"
+           value="{{ month|date:'Y-m' }}"
+           aria-label="Month">
+    <button class="btn btn-soft">Show</button>
+    <a class="btn btn-soft" href="?month={{ month|date:'Y-m' }}&csv=1">Download CSV</a>
+  </form>
+
+  <div class="card mb-3">
+    <div class="table-responsive">
+      <table class="table mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Role</th>
+            <th>Days present</th>
+            <th>Late days</th>
+            <th>Hours</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in summary %}
+            <tr>
+              <td>{{ s.name }}</td>
+              <td>{{ s.role }}</td>
+              <td>{{ s.days }}</td>
+              <td>{{ s.late }}</td>
+              <td>{{ s.hours }}</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="5">
+                {% include "partials/empty.html" with title="No attendance yet" text="Records appear when staff clock in." %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <h2 class="h5">Latest records</h2>
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Name</th>
+            <th>In</th>
+            <th>Out</th>
+            <th>Hours</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in recent %}
+            <tr>
+              <td>{{ r.day }}</td>
+              <td>{{ r.user.name }}</td>
+              <td>{{ r.clock_in|time:"H:i" }}{% if r.late %} <span class="badge badge-soft">late</span>{% endif %}</td>
+              <td>{{ r.clock_out|time:"H:i"|default:"-" }}</td>
+              <td>{{ r.hours }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

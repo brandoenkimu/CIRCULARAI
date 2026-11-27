@@ -1,0 +1,62 @@
+{% extends "app.html" %}
+{% load ca %}
+{% block title %}Wallet{% endblock %}
+{% block content %}
+  <div class="eyebrow">Money</div>
+  <h1 class="h2 mb-3">Wallet and earnings</h1>
+  <div class="row g-3 mb-3">
+    <div class="col-sm-4">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">Owed to you</div>
+          <div class="bignum" style="font-size:1.7rem">{{ bal.owed|kes }}</div>
+          <div class="xs text-secondary">Released after delivery, paid out by the platform</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-4">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">Paid out to you</div>
+          <div class="bignum" style="font-size:1.7rem">{{ bal.paid|kes }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-4">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">You have paid</div>
+          <div class="bignum" style="font-size:1.7rem">{{ sent|kes }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% if user.role == "collector" %}<div class="card mb-3"><div class="card-body"><h2 class="h6">How collectors are paid</h2><p class="small text-secondary mb-0">Every collector is paid by the same published tariff, calculated when the order is placed: <b>KES {{ tariff.BASE }}</b> base + <b>KES {{ tariff.PER_KG }}</b> per kg + <b>KES {{ tariff.PER_KM }}</b> per km. It is paid by the buyer, recorded in the ledger, and released when you mark the pickup delivered. Pay never depends on who you are.</p></div></div>{% endif %}
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Type</th>
+            <th>Details</th>
+            <th>From</th>
+            <th class="text-end">Amount</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in rows %}<tr><td>{{ t.created|date:"d M H:i" }}</td><td>{{ t.get_kind_display }}</td><td class="small text-secondary">{{ t.note }}{% if t.reference %} · {{ t.reference }}{% endif %}</td><td>{{ t.payer.name|default:"-" }}</td><td class="text-end">{{ t.amount|kes }}</td><td><span class="badge badge-soft">{{ t.get_status_display }}</span></td></tr>
+{% empty %}
+  <tr>
+    <td colspan="6">
+      {% include "partials/empty.html" with title="No earnings yet" text="Nothing to show here yet. It will appear as soon as there is activity." %}
+    </td>
+  </tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</div>
+<p class="xs text-secondary mt-2">Platform fee on sales: {{ fee|floatformat:0 }}%.</p>
+{% endblock %}

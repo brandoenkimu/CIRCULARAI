@@ -1,0 +1,33 @@
+{% extends "app.html" %}
+{% load static %}
+{% block title %}Track pickup{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
+{% endblock %}
+{% block content %}
+  <div class="eyebrow">Live tracking</div>
+  <h1 class="h2 mb-1">Pickup #{{ p.pk }} · {{ p.listing.material.name }} {{ p.listing.kg }} kg</h1>
+  <p class="small text-secondary" id="info">Looking for your collector...</p>
+  <div class="card">
+    <div class="card-body p-2">
+      <div class="map-box tall"
+           id="tm"
+           data-dest="{{ dest }}"
+           data-where="{% url 'pickup-where' p.pk %}"></div>
+    </div>
+  </div>
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+  <script src="{% static 'js/map.js' %}"></script>
+  <script>
+document.addEventListener('DOMContentLoaded',()=>{const dest=JSON.parse(document.getElementById('tm').dataset.dest);const m=CAMap.init(document.getElementById('tm'),dest,12);CAMap.marker(m,dest[0],dest[1],'#e5484d','Pickup',"Pickup point");let mk=null,first=true;
+async function tick(){try{const j=await (await fetch(document.getElementById('tm').dataset.where)).json();const info=document.getElementById('info');
+ if(j.status==='delivered'){info.textContent='Delivered. Thank you!';return}
+ if(j.live){info.textContent=j.name+' is '+j.dist+' km from the pickup point. Updated just now.';if(mk)mk.setLatLng([j.lat,j.lon]);else mk=CAMap.marker(m,j.lat,j.lon,'#17c3b2','\ud83d\ude9a',j.name);
+  if(first){m.fitBounds([[j.lat,j.lon],dest],{padding:[50,50],maxZoom:14});first=false}}
+ else info.textContent=j.name?j.name+' has not shared a live location yet. This page updates itself.':'No collector assigned yet.'}catch(e){}
+ setTimeout(tick,8000)}
+tick()});
+  </script>
+{% endblock %}

@@ -1,0 +1,145 @@
+{% extends "app.html" %}
+{% load static ca %}
+
+{% block title %}Messages{% endblock %}
+
+{% block content %}
+  <div class="eyebrow">Communication</div>
+  <h1 class="h2 mb-3">Messages</h1>
+
+  <div class="row g-3">
+    <div class="col-md-4">
+      <div class="card">
+        <div class="card-body p-2">
+          <div class="cap p-2">Conversations</div>
+
+          {% for c in convs %}
+            <a class="d-flex gap-2 align-items-center p-2 rounded-3 text-decoration-none {% if active and active.pk == c.pk %}bg-body-secondary{% endif %}"
+               href="{% url 'chat-room' c.pk %}">
+              <span class="avatar position-relative">
+                {{ c.peer.name|slice:":1" }}
+                {% if c.peer.is_online %}<span class="presence-dot" title="Online"></span>{% endif %}
+              </span>
+              <div class="flex-grow-1 min-w-0">
+                <div class="d-flex justify-content-between">
+                  <b class="small">{{ c.peer.name }}</b>
+                  {% if c.unread %}<span class="badge bg-danger rounded-pill">{{ c.unread }}</span>{% endif %}
+                </div>
+                <div class="xs text-secondary text-truncate">
+                  {{ c.context }}
+                  {% if c.last %}
+                    ·
+                    {% if c.last.deleted %}Message deleted{% else %}{{ c.last.body|truncatechars:28 }}{% endif %}
+                  {% endif %}
+                </div>
+              </div>
+            </a>
+          {% empty %}
+            <div class="small text-secondary p-2">No conversations yet.</div>
+          {% endfor %}
+
+          {% if people %}
+            <div class="cap p-2 mt-2">Start a conversation</div>
+            {% for u, why in people %}
+              <form method="post" action="{% url 'chat-start' u.pk %}">
+                {% csrf_token %}
+                <button class="d-flex gap-2 align-items-center p-2 rounded-3 bg-transparent border-0 w-100 text-start">
+                  <span class="avatar">{{ u.name|slice:":1" }}</span>
+                  <div>
+                    <b class="small">{{ u.name }}</b>
+                    <div class="xs text-secondary">{{ u.get_role_display }} · {{ why }}</div>
+                  </div>
+                </button>
+              </form>
+            {% endfor %}
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-8">
+      <div class="card chat-card">
+        {% if active %}
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <div>
+              <b>{{ active.peer.name }}</b>
+              <span class="badge badge-soft">{{ active.peer.get_role_display }}</span>
+              <div class="xs text-secondary" id="peerStatus" aria-live="polite">
+                {% firstof active.peer.last_seen_text active.context %}
+              </div>
+            </div>
+            <span class="xs text-secondary" id="conn">connecting…</span>
+          </div>
+
+          <div class="card-body overflow-auto chat-log" id="log" aria-live="polite">
+            {% for m in active.msgs %}
+              <div class="msg {% if m.uid == user.pk %}me{% endif %} {% if m.deleted %}gone{% endif %}"
+                   data-id="{{ m.id }}"
+                   data-mine="{% if m.uid == user.pk %}1{% else %}0{% endif %}">
+                {% if m.reply %}
+                  <div class="quote">
+                    <b>{{ m.reply.name }}</b>
+                    <span>{% if m.reply.body %}{{ m.reply.body }}{% else %}Message deleted{% endif %}</span>
+                  </div>
+                {% endif %}
+                {# djlint:off #}<div class="bubble">{% if m.deleted %}<i>This message was deleted</i>{% else %}{{ m.body }}{% endif %}</div>{# djlint:on #}
+                <div class="rx">
+                  {% for e, n in m.reactions.items %}
+                    <button type="button"
+                            class="rxb {% if e in m.mine %}on{% endif %}"
+                            data-e="{{ e }}">{{ e }} {{ n }}</button>
+                  {% endfor %}
+                </div>
+                <div class="xs text-secondary meta">
+                  {{ m.at|slice:"11:16" }}
+                  {% if m.uid == user.pk %}· <span class="rd">{% if m.read %}Read{% else %}Sent{% endif %}</span>{% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+
+          {% if active.allowed %}
+            <div class="replybar" id="replyBar" hidden>
+              <span>Replying to <b id="replyName"></b>: <span id="replyText"></span></span>
+              <button type="button"
+                      class="btn-close"
+                      id="replyCancel"
+                      aria-label="Cancel reply"></button>
+            </div>
+            <div class="emoji-panel" id="emojiPanel" hidden></div>
+            <form class="card-footer d-flex gap-2" id="f">
+              <button type="button" class="btn btn-soft" id="emojiBtn" aria-label="Emoji">😊</button>
+              <input class="form-control"
+                     id="body"
+                     maxlength="2000"
+                     autocomplete="off"
+                     placeholder="Write a message"
+                     aria-label="Message">
+              <button class="btn btn-accent">Send</button>
+            </form>
+          {% else %}
+            <div class="card-footer small text-secondary">
+              You can no longer message this person (no active pickup, order or ticket links you).
+            </div>
+          {% endif %}
+        {% else %}
+          <div class="card-body text-secondary small">
+            Choose a conversation. You can only message people you work with: collectors on your pickups,
+            buyers and sellers on your orders, and support.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  {% if active and active.allowed %}
+    <div id="chatdata"
+         data-cid="{{ active.pk }}"
+         data-me="{{ user.pk }}"
+         data-reactions="{{ reactions|join:',' }}"
+         hidden></div>
+    <script src="{% static 'js/chat.js' %}"></script>
+  {% endif %}
+{% endblock %}

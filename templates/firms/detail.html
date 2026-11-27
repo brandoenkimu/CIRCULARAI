@@ -1,0 +1,27 @@
+{% extends "app.html" %}
+{% load static ca %}
+{% block title %}{{ f.name }}{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
+{% endblock %}
+{% block content %}
+  <div class="eyebrow">Manufacturing firm</div>
+  <h1 class="h2 mb-1">{{ f.name }}</h1>
+  <p class="small text-secondary">{{ f.area }} · serves {{ f.radius_km }} km{% if dist is not None %} · {{ dist }} km from you {% if in_range %}<span class="badge badge-soft">Serves you</span>{% else %}<span class="badge text-bg-warning">Outside its range</span>{% endif %}{% endif %}{% if not f.verified %} · <b class="text-warning">not verified</b>{% endif %} · {% stars f.owner %}</p>
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="card">
+        <div class="card-body p-2">
+          <div class="map-box" id="fm"></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5"><div class="card mb-3"><div class="card-body"><p class="small">{{ f.about|default:"No description yet." }}</p><div class="xs text-secondary">Buys: {% for m in f.materials.all %}{{ m.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% if f.phone %}<div class="xs text-secondary">Phone: {{ f.phone }}</div>{% endif %}</div></div>
+      <div class="card"><div class="card-body"><h2 class="h6">Products</h2>{% for p in products %}<a class="d-flex justify-content-between small py-2 border-top text-decoration-none"
+                                                                                                     href="{% url 'product' p.pk %}"><span>{{ p.name }}</span><span class="text-secondary">{{ p.price|kes }}</span></a>{% empty %}<div class="small text-secondary">No products in stock.</div>{% endfor %}</div></div></div></div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'vendor/leaflet/leaflet.js' %}"></script><script src="{% static 'js/map.js' %}"></script>{{ map|json_script:"fd" }}<script>
+document.addEventListener('DOMContentLoaded',()=>{const D=JSON.parse(JSON.parse(document.getElementById('fd').textContent));const m=CAMap.init(document.getElementById('fm'),[D.lat,D.lon],10);
+const c=L.circle([D.lat,D.lon],{radius:D.radius*1000,color:'#17c3b2',weight:1,fillOpacity:.07}).addTo(m);CAMap.marker(m,D.lat,D.lon,'#17c3b2','F');if(D.me)CAMap.marker(m,D.me[0],D.me[1],'#111','Me','You');m.fitBounds(c.getBounds().pad(.2))});
+</script>
+{% endblock %}

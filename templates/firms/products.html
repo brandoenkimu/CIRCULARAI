@@ -1,0 +1,17 @@
+{% extends "app.html" %}
+{% load ca %}
+{% block title %}Reusable products{% endblock %}
+{% block content %}
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+      <div class="eyebrow">Marketplace</div>
+      <h1 class="h2 mb-0">Reusable products</h1>
+    </div>
+    <a class="btn btn-soft btn-sm"
+       href="?{% if near_only %}all=1{% endif %}">{% if near_only %}Show products from all firms{% else %}Only firms that serve me{% endif %}</a></div>
+  <p class="small text-secondary">Made from recycled material by registered firms. {% if near_only %}Showing firms that serve your location, nearest first.{% endif %}</p>
+  <div class="row g-3">{% for p in products %}<div class="col-md-6 col-xl-4"><a class="card card-hov text-decoration-none h-100"
+                                                                                href="{% url 'product' p.pk %}"><div class="card-body"><div class="d-flex justify-content-between"><b>{{ p.name }}</b><span>{{ p.price|kes }}</span></div>
+    <div class="small text-secondary">{{ p.firm.name }}{% if p.dist is not None %} · {{ p.dist }} km{% endif %}{% if p.made_from %} · from {{ p.made_from.name }}{% endif %}</div><div class="xs text-secondary mt-1">{{ p.stock }} in stock</div></div></a></div>
+  {% empty %}<div class="text-secondary">No products available yet.</div>{% endfor %}</div>
+{% endblock %}

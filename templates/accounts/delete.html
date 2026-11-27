@@ -1,0 +1,31 @@
+{% extends "app.html" %}
+
+{% block title %}Delete account{% endblock %}
+
+{% block content %}
+  <div class="eyebrow">Privacy</div>
+  <h1 class="h2 mb-3">Delete my account</h1>
+  <div class="card" style="max-width: 560px">
+    <div class="card-body">
+      <p>
+        This signs you out, removes your name, phone, location and notifications, and blocks the account.
+        Payment records are kept as financial law requires but are no longer linked to your name. This cannot be undone.
+      </p>
+      {% if owed %}
+        <div class="alert alert-warning">KES {{ owed }} is still owed to you. Withdraw it before deleting.</div>
+      {% endif %}
+      <form method="post">
+        {% csrf_token %}
+        <label class="form-label small" for="pw">Confirm your password</label>
+        <input class="form-control mb-3"
+               id="pw"
+               type="password"
+               name="password"
+               required
+               autocomplete="current-password">
+        <button class="btn btn-danger">Delete my account permanently</button>
+        <a class="btn btn-soft" href="{% url 'profile' %}">Cancel</a>
+      </form>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends "app.html" %}
+
+{% block title %}Staff portal{% endblock %}
+
+{% block content %}
+  <div class="eyebrow">{{ user.get_role_display }} portal</div>
+  <h1 class="h2 mb-3">Welcome, {{ user.name }}</h1>
+
+  <div class="row g-3 mb-3">
+    <div class="col-lg-5">
+      <div class="card h-100">
+        <div class="card-body">
+          <h2 class="h6">Attendance today</h2>
+          {% if today and today.clock_out %}
+            <p class="mb-1">Clocked in {{ today.clock_in|time:"H:i" }}, out {{ today.clock_out|time:"H:i" }}.</p>
+            <p class="small text-secondary">Worked {{ today.hours }} hours. See you tomorrow.</p>
+          {% elif today %}
+            <p class="mb-1">Clocked in at {{ today.clock_in|time:"H:i" }}{% if today.late %} (late){% endif %}.</p>
+            <form method="post" action="{% url 'staff-clock' %}">
+              {% csrf_token %}
+              <button class="btn btn-accent">Clock out</button>
+            </form>
+          {% else %}
+            <p class="small text-secondary">You have not clocked in yet.</p>
+            <form method="post" action="{% url 'staff-clock' %}">
+              {% csrf_token %}
+              <button class="btn btn-accent">Clock in</button>
+            </form>
+          {% endif %}
+          <hr>
+          <div class="d-flex gap-4 small">
+            <div><b class="d-block h5 mb-0">{{ days|length }}</b>days this month</div>
+            <div><b class="d-block h5 mb-0">{{ month_hours }}</b>hours</div>
+            <div><b class="d-block h5 mb-0">{{ late_days }}</b>late</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between">
+            <h2 class="h6">My details</h2>
+            <a class="small" href="{% url 'staff-payslips' %}">All payslips</a>
+          </div>
+          <div class="row small g-2">
+            <div class="col-6">
+              <span class="text-secondary">Employee no.</span>
+              <br>
+              {{ profile.employee_no }}
+            </div>
+            <div class="col-6">
+              <span class="text-secondary">Job title</span>
+              <br>
+              {{ profile.job_title|default:"-" }}
+            </div>
+            <div class="col-6">
+              <span class="text-secondary">Employment</span>
+              <br>
+              {{ profile.get_employment_type_display }}
+            </div>
+            <div class="col-6">
+              <span class="text-secondary">Since</span>
+              <br>
+              {{ profile.hire_date }}
+            </div>
+          </div>
+          <hr>
+          <h3 class="h6">Latest payslips</h3>
+          {% for s in slips %}
+            <a class="d-flex justify-content-between text-decoration-none py-1"
+               href="{% url 'staff-payslip' s.pk %}">
+              <span>{{ s.period|date:"F Y" }}</span>
+              <span>KES {{ s.net|floatformat:2 }} <span class="badge badge-soft">{{ s.get_status_display }}</span></span>
+            </a>
+          {% empty %}
+            <div class="small text-secondary">No payslips yet.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if tools %}
+    <h2 class="h5 mb-2">Your tools</h2>
+    <div class="row g-3">
+      {% for name, url, help in tools %}
+        <div class="col-md-4">
+          <a class="card text-decoration-none h-100" href="{% url url %}">
+            <div class="card-body">
+              <b>{{ name }}</b>
+              <div class="small text-secondary">{{ help }}</div>
+            </div>
+          </a>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endblock %}

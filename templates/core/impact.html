@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% load ca %}
+
+{% block title %}Our impact{% endblock %}
+
+{% block content %}
+  <div class="eyebrow">Live impact</div>
+  <h1 class="h2 mb-2">What CircularAI has recovered so far</h1>
+  <p class="text-secondary">Totals from every completed sale on the platform. Updated every few minutes.</p>
+
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">Waste sold</div>
+          <div class="display-6" data-count="{{ kg }}">{{ kg }}</div>
+          <div class="small text-secondary">kg</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">Material recovered</div>
+          <div class="display-6">{{ recovered_kg }}</div>
+          <div class="small text-secondary">kg</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">CO₂ avoided</div>
+          <div class="display-6">{{ co2 }}</div>
+          <div class="small text-secondary">kg CO₂e</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="cap">Paid to collectors</div>
+          <div class="display-6">{{ to_collectors|kes }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-6">
+      {% with series=chart.0 total=chart.1 %}
+        {% include "partials/bars.html" with title="Waste listed per week (kg)" unit="kg" %}
+      {% endwith %}
+    </div>
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-body">
+          <h2 class="h6">Community</h2>
+          <div class="d-flex justify-content-between py-1"><span>Waste generators</span><b>{{ members.generators }}</b></div>
+          <div class="d-flex justify-content-between py-1 border-top"><span>Collectors</span><b>{{ members.collectors }}</b></div>
+          <div class="d-flex justify-content-between py-1 border-top"><span>Recyclers and firms</span><b>{{ members.recyclers }}</b></div>
+          <div class="d-flex justify-content-between py-1 border-top"><span>Material and product sales</span><b>{{ material_sales|kes }}</b></div>
+          <a class="btn btn-soft mt-3"
+             href="https://wa.me/?text=CircularAI%20has%20recovered%20{{ recovered_kg }}%20kg%20of%20recyclable%20material.%20See%20the%20live%20impact%3A%20{{ request.scheme }}%3A%2F%2F{{ request.get_host }}%2Fimpact%2F">
+            Share on WhatsApp
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

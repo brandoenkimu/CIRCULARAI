@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Careers{% endblock %}
+
+{% block content %}
+  <div class="eyebrow">Join CircularAI</div>
+  <h1 class="h2 mb-3">Careers</h1>
+  <p class="text-secondary">
+    Help us turn waste into value. We hire support agents, developers, maintenance staff and data analysts.
+  </p>
+  <div class="row g-3">
+    {% for j in jobs %}
+      <div class="col-md-6">
+        <a class="card text-decoration-none h-100"
+           href="{% url 'job-detail' j.pk %}">
+          <div class="card-body">
+            <b>{{ j.title }}</b>
+            <div class="small text-secondary">
+              {{ j.get_employment_type_display }} · {{ j.location }}
+              {% if j.deadline %}· apply by {{ j.deadline }}{% endif %}
+            </div>
+            <p class="small mt-2 mb-0">{{ j.description|truncatechars:140 }}</p>
+          </div>
+        </a>
+      </div>
+    {% empty %}
+      <div class="col-12">
+        {% include "partials/empty.html" with title="No open positions" text="Check back soon." %}
+      </div>
+    {% endfor %}
+  </div>
+{% endblock %}

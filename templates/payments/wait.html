@@ -1,0 +1,22 @@
+{% extends "app.html" %}
+{% load ca %}
+{% block title %}M-Pesa{% endblock %}
+{% block content %}
+  <div class="card mx-auto text-center" style="max-width:520px">
+    <div class="card-body p-4">
+      <div class="a-ico">{% icon 'phone' %}</div>
+      <h1 class="h4" id="ttl">Check your phone</h1>
+      <p class="text-secondary small" id="desc">An M-Pesa prompt for <b>{{ p.amount|kes }}</b> was sent to <b>{{ p.phone }}</b>. Enter your PIN to pay. This page updates automatically.</p>
+      <div class="skeleton mx-auto" id="spin" style="height:6px;width:60%"></div>
+      <a class="btn btn-soft mt-3"
+         href="{% if p.order_id %}{% url 'order-detail' p.order_id %}{% else %}{% url 'product-order' p.product_order_id %}{% endif %}">Back to order</a></div></div>
+{% endblock %}
+{% block scripts %}
+  <script>
+const url="{% url 'payment-status' p.pk %}";let n=0;
+const tick=async()=>{const j=await (await fetch(url,{credentials:'same-origin'})).json();
+ if(j.status==='success'){$('#ttl').textContent='Payment received';$('#desc').textContent='M-Pesa receipt '+j.receipt+'. The seller has been notified; the platform holds the money until delivery.';$('#spin').remove();CA.sound('success');return}
+ if(['failed','cancelled','timeout'].includes(j.status)){$('#ttl').textContent=j.status==='cancelled'?'Payment cancelled':'Payment not completed';$('#desc').textContent=j.desc||'You can try again from the order page.';$('#spin').remove();CA.sound('error');return}
+ if(++n<60)setTimeout(tick,3000)};tick();
+  </script>
+{% endblock %}

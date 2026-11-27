@@ -1,0 +1,37 @@
+{% extends "app.html" %}
+{% load ca %}
+{% block title %}Pickups{% endblock %}
+{% block content %}
+  <div class="eyebrow">Smart Collection</div>
+  <h1 class="h2 mb-3">Pickups</h1>
+  {% if open %}<h2 class="h6">Open requests nearby</h2><div class="card mb-4"><div class="table-responsive"><table class="table mb-0 align-middle"><tbody>{% for p in open %}<tr><td>{{ p.listing.material.name }} · {{ p.listing.kg }} kg</td><td>{{ p.listing.area }} <span class="xs text-secondary">{{ p.dist }} km away</span></td><td>{{ p.generator.name }}</td><td class="text-end"><form method="post" action="{% url 'pickup-accept' p.pk %}">{% csrf_token %}<button class="btn btn-sm btn-accent">Accept</button></form></td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+  {% if deliveries %}<h2 class="h6">Product deliveries</h2><div class="card mb-4"><div class="table-responsive"><table class="table mb-0 align-middle"><tbody>{% for d in deliveries %}<tr><td>{{ d.product_order.qty }} x {{ d.product_order.product.name }}</td><td>From {{ d.product_order.product.firm.name }} <span class="xs text-secondary">{{ d.dist }} km</span></td><td>To {{ d.product_order.buyer.name }}</td><td>{{ d.product_order.delivery_fee|kes }}</td><td class="text-end">{% if d.status == "open" %}<form method="post" action="{% url 'delivery-accept' d.pk %}">{% csrf_token %}<button class="btn btn-sm btn-accent">Accept</button></form>{% else %}<form method="post" action="{% url 'delivery-done' d.pk %}">{% csrf_token %}<button class="btn btn-sm btn-soft">Mark delivered</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+  <h2 class="h6">{% if user.role == "collector" %}My assigned pickups{% else %}Pickups{% endif %}</h2>
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Listing</th>
+            <th>Area</th>
+            <th>Generator</th>
+            <th>Collector</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in mine %}<tr><td>{{ p.listing.material.name }} · {{ p.listing.kg }} kg</td><td>{{ p.listing.area }}</td><td>{{ p.generator.name }}</td><td>{{ p.collector.name|default:'Unassigned' }}{% if p.collector %} <span class="xs text-secondary">{% stars p.collector %}</span>{% endif %}{% if p.stop_order %} <span class="xs text-secondary">stop {{ p.stop_order }}</span>{% endif %}{% if p.assigned_by %} <span class="xs text-secondary">({{ p.assigned_by }})</span>{% endif %}</td><td><span class="badge badge-soft">{{ p.get_status_display }}</span></td>
+          <td class="text-end">{% if user == p.collector and p.status == "scheduled" or user == p.collector and p.status == "collected" %}<form method="post" action="{% url 'pickup-advance' p.pk %}">{% csrf_token %}<button class="btn btn-sm btn-soft">{% if p.status == "scheduled" %}Mark collected{% else %}Mark delivered{% endif %}</button></form>{% endif %}{% if p.collector and p.status != "delivered" and p.status != "requested" and user == p.generator %}<a class="btn btn-sm btn-soft" href="{% url 'pickup-track' p.pk %}">Track</a> {% endif %}{% if p.status == "delivered" %}<a class="btn btn-sm btn-soft" href="{% url 'review' 'pickup' p.pk %}">Rate</a> {% endif %}{% if p.collector and user != "x" %}<a class="btn btn-sm btn-soft" href="{% url 'dispute' 'pickup' p.pk %}">Report</a>{% endif %}</td></tr>
+{% empty %}
+  <tr>
+    <td colspan="6">
+      {% include "partials/empty.html" with title="No pickups yet" text="Nothing to show here yet. It will appear as soon as there is activity." %}
+    </td>
+  </tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</div>
+{% endblock %}

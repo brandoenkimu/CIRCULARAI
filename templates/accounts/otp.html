@@ -1,0 +1,32 @@
+{% extends "auth_base.html" %}
+{% load ca static %}
+{% block title %}Verify{% endblock %}
+{% block form %}
+  <div class="a-ico">{% icon 'shield' %}</div><h1 class="a-h">Two-step verification</h1><p class="a-sub">Staff accounts need a one-time code. We emailed a 6-digit code{% if email_hint %} to <strong>{{ email_hint }}</strong>{% endif %}. It is valid for 5 minutes.</p>
+  <form method="post" id="otpForm">
+    {% csrf_token %}
+    <div class="otp" id="otp">
+      {% for i in "123456" %}
+        <input name="d"
+               inputmode="numeric"
+               maxlength="1"
+               aria-label="Digit {{ forloop.counter }}"
+               autocomplete="one-time-code">
+      {% endfor %}
+    </div>
+    {% if error %}<div class="ferr text-center mb-2">{{ error }}</div>{% endif %}
+    <button class="go" type="submit"><span>Verify and continue</span><i class="spin"></i></button>
+  </form>
+  <div class="otp-status"
+       id="otpStatus"
+       role="status"
+       aria-live="polite"
+       hidden><i class="spinner"></i> Verifying your code…</div>
+  <form method="post"
+        action="{% url 'otp-resend' %}"
+        class="text-center mt-2">{% csrf_token %}<button class="btn btn-link btn-sm" type="submit">Send a new code</button></form>
+  <p class="a-alt"><a href="{% url 'login' %}">Back to sign in</a></p>
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'js/auth.js' %}"></script>
+{% endblock %}

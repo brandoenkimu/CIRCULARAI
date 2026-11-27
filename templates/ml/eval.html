@@ -1,0 +1,93 @@
+{% extends "app.html" %}
+
+{% block title %}Model evaluation{% endblock %}
+
+{% block content %}
+  <div class="eyebrow">Data and AI</div>
+  <h1 class="h2 mb-3">Model evaluation</h1>
+
+  {% if not mv %}
+    {% include "partials/empty.html" with title="No active model" text="Train or activate a model first." %}
+  {% else %}
+    <div class="row g-3 mb-3">
+      <div class="col-md-4">
+        <div class="card h-100">
+          <div class="card-body">
+            <div class="cap">Held-out accuracy</div>
+            <div class="display-6">{% widthratio acc 1 100 %}%</div>
+            <div class="small {% if met %}text-success{% else %}text-warning{% endif %}">
+              Target {% widthratio target 1 100 %}%: {% if met %}met{% else %}not met yet{% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100">
+          <div class="card-body">
+            <div class="cap">Macro average</div>
+            <div class="small">Precision <b>{{ macro.precision }}</b> · Recall <b>{{ macro.recall }}</b> · F1 <b>{{ macro.f1 }}</b></div>
+            <div class="small text-secondary mt-2">{{ meta.train_images }} training and {{ meta.val_images }} test images</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100">
+          <div class="card-body">
+            <div class="cap">Model</div>
+            <div class="small">{{ meta.backbone }}</div>
+            <div class="small text-secondary mt-2">{{ meta.epochs }} epochs · dataset {{ meta.dataset }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-body">
+        <h2 class="h6">Confusion matrix (rows are the true class, columns the prediction)</h2>
+        <div class="table-responsive">
+          <table class="table table-sm text-center align-middle mb-0">
+            <thead>
+              <tr><th></th>{% for c in classes %}<th>{{ c }}</th>{% endfor %}<th>Precision</th><th>Recall</th><th>F1</th><th>Images</th></tr>
+            </thead>
+            <tbody>
+              {% for r in rows %}
+                <tr>
+                  <th class="text-start">{{ r.name }}</th>
+                  {% for c in r.cells %}
+                    <td style="background: rgba({% if c.diag %}34,197,94{% else %}239,68,68{% endif %}, {{ c.shade }})">{{ c.n }}</td>
+                  {% endfor %}
+                  <td>{{ r.precision }}</td>
+                  <td>{{ r.recall }}</td>
+                  <td>{{ r.f1 }}</td>
+                  <td>{{ r.support }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="card h-100">
+          <div class="card-body">
+            <h2 class="h6">Most common mistakes</h2>
+            {% for true, pred, n in confusions %}
+              <div class="d-flex justify-content-between small py-1 border-top"><span>{{ true }} predicted as {{ pred }}</span><b>{{ n }}</b></div>
+  {% empty %}<div class="small text-secondary">No mistakes recorded.</div>{% endfor %}
+    </div>
+    </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card h-100">
+        <div class="card-body">
+          <h2 class="h6">Field feedback</h2>
+          <p class="small mb-1">{{ field.n }} scans were corrected by users; the model was wrong on {{ field.wrong }}.</p>
+          <p class="small text-secondary mb-0">Corrected scans are used for the next training run.</p>
+        </div>
+      </div>
+    </div>
+    </div>
+  {% endif %}
+{% endblock %}

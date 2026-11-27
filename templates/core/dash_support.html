@@ -1,0 +1,21 @@
+{% extends "app.html" %}
+{% block title %}Support{% endblock %}
+{% block content %}
+  <div class="eyebrow">Support desk</div>
+  <h1 class="h2 mb-3">Open conversations</h1>
+  <div class="row g-3 mb-3">
+    <div class="col-6">
+      <div class="card kpi p-3">
+        <div class="cap">Open tickets</div>
+        <div class="v">{{ n_open }}</div>
+      </div>
+    </div>
+    <div class="col-6">
+      <div class="card kpi p-3">
+        <div class="cap">Unread messages</div>
+        <div class="v">{{ unread }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="card"><div class="card-body">{% for t in tickets %}<div class="d-flex justify-content-between small py-2 border-bottom"><span>#{{ t.pk }} {{ t.subject }}</span><span class="text-secondary">{{ t.user.name }} · {{ t.get_status_display }}</span></div>{% empty %}<div class="small text-secondary">All clear.</div>{% endfor %}<a class="btn btn-accent mt-3" href="{% url 'chat' %}">Open messages</a></div></div>
+{% endblock %}

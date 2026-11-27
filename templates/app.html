@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% comment %} Signed-in layout: navbar + role sidebar + content {% endcomment %}
+{% block body %}
+  {% include "partials/nav.html" %}
+  <div class="container-xl py-4">
+    <div class="row g-4">
+      <aside class="col-lg-3 col-xl-2">
+        {% include "partials/side.html" %}
+      </aside>
+      <main class="col-lg-9 col-xl-10" id="main" tabindex="-1">
+        {% include "partials/messages.html" %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  {% include "partials/footer.html" %}
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "app.html" %}
+{% load ca %}
+{% block title %}{{ p.name }}{% endblock %}
+{% block content %}
+  <div class="eyebrow">Product</div>
+  <h1 class="h2 mb-3">{{ p.name }}</h1>
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="card">
+        <div class="card-body">
+          <div class="bignum" style="font-size:1.7rem">{{ p.price|kes }}</div>
+          <p class="small mt-2">{{ p.about }}</p>
+          <p class="small text-secondary mb-1">Sold by <a href="{% url 'firm' p.firm.pk %}">{{ p.firm.name }}</a> in {{ p.firm.area }}{% if dist is not None %} · {{ dist }} km from you{% endif %}</p>{% if p.made_from %}<p class="xs text-secondary">Made from recycled {{ p.made_from.name|lower }}.</p>{% endif %}<span class="badge badge-soft">{{ p.stock }} in stock</span></div></div></div>
+        <div class="col-lg-6"><div class="card"><div class="card-body">{% if user.is_authenticated and user != p.firm.owner and user.role != "admin" and user.role != "support" %}<h2 class="h6">Order</h2>
+          <form method="post" action="{% url 'product-buy' p.pk %}">{% csrf_token %}<label class="form-label small text-secondary" for="qty">Quantity</label><input class="form-control mb-3"
+                                                                                                                                                                    id="qty"
+                                                                                                                                                                    name="qty"
+                                                                                                                                                                    type="number"
+                                                                                                                                                                    min="1"
+                                                                                                                                                                    max="{{ p.stock }}"
+                                                                                                                                                                    value="1">
+            <label class="small d-flex gap-2 mb-3">
+              <input type="checkbox" name="deliver" value="1">
+              Deliver to my location by a collector (fixed tariff added at checkout)
+            </label>
+            {% if in_range is False %}<label class="small d-flex gap-2 mb-3 text-warning"><input type="checkbox" name="far" value="1"> This firm serves {{ p.firm.radius_km }} km around {{ p.firm.area }}; I accept the longer distance.</label>{% endif %}
+            <button class="btn btn-accent w-100">Continue to payment</button>
+          </form>
+          <div class="xs text-secondary mt-2">You pay through the platform with M-Pesa. The firm is paid once it hands the goods over.</div>
+        {% elif not user.is_authenticated %}<a class="btn btn-accent w-100"
+                                               href="{% url 'login' %}?next={{ request.path }}">Sign in to order</a>{% endif %}</div></div></div></div>
+  {% endblock %}

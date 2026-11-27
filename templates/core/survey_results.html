@@ -1,0 +1,80 @@
+{% extends "app.html" %}
+
+{% block title %}Survey results{% endblock %}
+
+{% block content %}
+  <div class="eyebrow">Analyst</div>
+  <h1 class="h2 mb-3">Survey results</h1>
+
+  <div class="row g-3 mb-3">
+    <div class="col-md-4">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="cap">SUS score</div>
+          <div class="display-6">{{ sus_mean|default:"-" }}</div>
+          <div class="small text-secondary">{{ sus_n }} responses {% if sus_grade %}· {{ sus_grade }} (68 is average){% endif %}</div>
+          <a class="small" href="?csv=sus">Download CSV</a>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="cap">Requirements survey</div>
+          <div class="display-6">{{ req_n }}</div>
+          <div class="small text-secondary">responses</div>
+          <a class="small" href="?csv=req">Download CSV</a>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="cap">Share the public form</div>
+          <code>/survey/req/</code>
+          <div class="small text-secondary mt-1">Anyone can answer it without an account.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-body">
+          <h2 class="h6">SUS by role</h2>
+          {% for role, score, n in sus_roles %}
+            <div class="d-flex justify-content-between small py-1 border-top"><span>{{ role }} ({{ n }})</span><b>{{ score }}</b></div>
+{% empty %}<div class="small text-secondary">No responses yet.</div>{% endfor %}
+<h2 class="h6 mt-3">Average per statement (1 to 5)</h2>
+{% for i in per_item %}
+  <div class="d-flex justify-content-between small py-1 border-top gap-3"><span>{{ i.text }}</span><b>{{ i.mean|default:"-" }}</b></div>
+{% endfor %}
+  </div>
+  </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h6">Biggest problems</h2>
+        {% for label, n in problems %}<div class="d-flex justify-content-between small py-1 border-top"><span>{{ label }}</span><b>{{ n }}</b></div>{% endfor %}
+        <h2 class="h6 mt-3">Features wanted</h2>
+        {% for label, n in features %}<div class="d-flex justify-content-between small py-1 border-top"><span>{{ label }}</span><b>{{ n }}</b></div>{% endfor %}
+        <h2 class="h6 mt-3">Respondents</h2>
+        {% for r, n in req_roles %}<div class="d-flex justify-content-between small py-1 border-top"><span>{{ r }}</span><b>{{ n }}</b></div>{% endfor %}
+        <h2 class="h6 mt-3">Would pay a small fee</h2>
+        {% for r, n in would_pay %}<div class="d-flex justify-content-between small py-1 border-top"><span>{{ r|default:"-" }}</span><b>{{ n }}</b></div>{% endfor %}
+      </div>
+    </div>
+  </div>
+  </div>
+
+  {% if comments %}
+    <h2 class="h5 mt-4">Comments</h2>
+    <div class="card">
+      <div class="card-body">
+        {% for c in comments %}<p class="small border-bottom pb-2">{{ c }}</p>{% endfor %}
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}

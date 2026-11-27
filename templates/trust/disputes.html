@@ -1,0 +1,36 @@
+{% extends "app.html" %}
+{% block title %}Disputes{% endblock %}
+{% block content %}
+  <div class="eyebrow">Support</div>
+  <h1 class="h2 mb-3">Disputes</h1>
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table mb-0 align-middle small">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Job</th>
+            <th>Raised by</th>
+            <th>Against</th>
+            <th>Reason</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in rows %}<tr><td>{{ d.created|date:"d M" }}</td><td>{{ d.kind }} #{{ d.ref }}</td><td>{{ d.raised_by.name }}</td><td>{{ d.against.name|default:"-" }}</td><td>{{ d.reason }}</td>
+            <td class="text-end">{% if d.status == "open" %}<form method="post" class="d-inline-flex gap-1">{% csrf_token %}<input type="hidden" name="dispute" value="{{ d.pk }}"><input class="form-control form-control-sm"
+                                                                                                                                                                                          name="resolution"
+                                                                                                                                                                                          placeholder="Resolution note"
+                                                                                                                                                                                          required><button class="btn btn-sm btn-accent">Resolve</button></form>{% else %}<span class="badge badge-soft">Resolved</span> {{ d.resolution }}{% endif %}</td></tr>
+          {% empty %}
+            <tr>
+              <td colspan="6">
+                {% include "partials/empty.html" with title="No disputes" text="Nothing to show here yet. It will appear as soon as there is activity." %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

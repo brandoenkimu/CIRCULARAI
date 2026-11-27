@@ -1,0 +1,153 @@
+{% load ca %}
+<nav class="side" aria-label="Section navigation">
+  {% with p=request.resolver_match.url_name %}
+    {% if user.role == "generator" %}
+      <div class="cap">{% tr 'Workspace' %}</div>
+      <a class="{% if p == 'dash-generator' %}on{% endif %}"
+         href="{% url 'dash-generator' %}">{% icon 'home' %}{% tr 'Overview' %}</a>
+      <a class="{% if p == 'scan' %}on{% endif %}"
+         href="{% url 'scan' %}">{% icon 'scan' %}{% tr 'AI Scan' %}</a>
+      <a class="{% if p == 'my-listings' %}on{% endif %}"
+         href="{% url 'my-listings' %}">{% icon 'list' %}{% tr 'My listings' %}</a>
+      <a class="{% if p == 'pickups' %}on{% endif %}"
+         href="{% url 'pickups' %}">{% icon 'truck' %}{% tr 'Pickups' %}</a>
+      <a class="{% if p == 'orders' %}on{% endif %}"
+         href="{% url 'orders' %}">{% icon 'store' %}{% tr 'Orders' %}</a>
+    {% elif user.role == "collector" %}
+      <div class="cap">{% tr 'Workspace' %}</div>
+      <a class="{% if p == 'dash-collector' %}on{% endif %}"
+         href="{% url 'dash-collector' %}">{% icon 'home' %}{% tr 'Overview' %}</a>
+      <a class="{% if p == 'pickups' %}on{% endif %}"
+         href="{% url 'pickups' %}">{% icon 'truck' %}{% tr 'Pickups' %}</a>
+      <a class="{% if p == 'routes' %}on{% endif %}"
+         href="{% url 'routes' %}">{% icon 'route' %}Route planner</a>
+      <a class="{% if p == 'scan' %}on{% endif %}"
+         href="{% url 'scan' %}">{% icon 'scan' %}{% tr 'AI Scan' %}</a>
+    {% elif user.role == "buyer" %}
+      <div class="cap">{% tr 'Workspace' %}</div>
+      <a class="{% if p == 'dash-buyer' %}on{% endif %}"
+         href="{% url 'dash-buyer' %}">{% icon 'home' %}Matches</a>
+      <a class="{% if p == 'marketplace' %}on{% endif %}"
+         href="{% url 'marketplace' %}">{% icon 'store' %}{% tr 'Marketplace' %}</a>
+      <a class="{% if p == 'orders' %}on{% endif %}"
+         href="{% url 'orders' %}">{% icon 'list' %}{% tr 'Orders' %}</a>
+    {% elif user.role == "manufacturer" %}
+      <div class="cap">My firm</div>
+      <a class="{% if p == 'dash-manufacturer' %}on{% endif %}"
+         href="{% url 'dash-manufacturer' %}">{% icon 'home' %}{% tr 'Overview' %}</a>
+      <a class="{% if p == 'firm-setup' %}on{% endif %}"
+         href="{% url 'firm-setup' %}">{% icon 'settings' %}Firm and range</a>
+      <a class="{% if p == 'product-new' %}on{% endif %}"
+         href="{% url 'product-new' %}">{% icon 'plus' %}Add product</a>
+      <a class="{% if p == 'product-orders' %}on{% endif %}"
+         href="{% url 'product-orders' %}">{% icon 'box' %}Product orders</a>
+      <a class="{% if p == 'marketplace' %}on{% endif %}"
+         href="{% url 'marketplace' %}">{% icon 'store' %}Buy material</a>
+      <a class="{% if p == 'orders' %}on{% endif %}"
+         href="{% url 'orders' %}">{% icon 'list' %}Material orders</a>
+    {% elif user.role == "support" %}
+      <a class="{% if p == 'admin-disputes' %}on{% endif %}"
+         href="{% url 'admin-disputes' %}">{% icon 'alert' %}Disputes</a>
+      <div class="cap">{% tr 'Workspace' %}</div>
+      <a class="{% if p == 'dash-support' %}on{% endif %}"
+         href="{% url 'dash-support' %}">{% icon 'home' %}{% tr 'Overview' %}</a>
+      <a class="{% if p == 'tickets' %}on{% endif %}"
+         href="{% url 'tickets' %}">{% icon 'chat' %}Tickets</a>
+      <a class="{% if p == 'staff-portal' %}on{% endif %}"
+         href="{% url 'staff-portal' %}">{% icon 'user' %}My portal and payslips</a>
+    {% elif user.role == "developer" or user.role == "maintenance" or user.role == "analyst" or user.role == "hr" %}
+      <div class="cap">{{ user.get_role_display }}</div>
+      <a class="{% if p == 'staff-portal' %}on{% endif %}"
+         href="{% url 'staff-portal' %}">{% icon 'home' %}My portal</a>
+      <a class="{% if p == 'staff-payslips' or p == 'staff-payslip' %}on{% endif %}"
+         href="{% url 'staff-payslips' %}">{% icon 'list' %}My payslips</a>
+      {% if user.role == "developer" %}
+        <a class="{% if p == 'admin-errors' %}on{% endif %}"
+           href="{% url 'admin-errors' %}">{% icon 'alert' %}Error tracker</a>
+      {% endif %}
+      {% if user.role == "developer" or user.role == "maintenance" %}
+        <a class="{% if p == 'admin-health' %}on{% endif %}"
+           href="{% url 'admin-health' %}">{% icon 'pulse' %}Fault tolerance</a>
+      {% endif %}
+      {% if user.role == "analyst" %}
+        <a class="{% if p == 'admin-analytics' %}on{% endif %}"
+           href="{% url 'admin-analytics' %}">{% icon 'chart' %}Analytics</a>
+        <a class="{% if p == 'admin-warehouse' %}on{% endif %}"
+           href="{% url 'admin-warehouse' %}">{% icon 'db' %}Data warehouse</a>
+        <a class="{% if p == 'model-eval' %}on{% endif %}"
+           href="{% url 'model-eval' %}">{% icon 'brain' %}Model evaluation</a>
+        <a class="{% if p == 'survey-results' %}on{% endif %}"
+           href="{% url 'survey-results' %}">{% icon 'list' %}Survey results</a>
+      {% endif %}
+      {% if user.role == "hr" %}
+        {% include "partials/side_hr.html" %}
+      {% endif %}
+    {% elif user.role == "admin" %}
+      <div class="cap">Platform</div>
+      <a class="{% if p == 'admin-overview' %}on{% endif %}"
+         href="{% url 'admin-overview' %}">{% icon 'home' %}{% tr 'Overview' %}</a>
+      <a class="{% if p == 'admin-users' %}on{% endif %}"
+         href="{% url 'admin-users' %}">{% icon 'users' %}Users and roles</a>
+      <a class="{% if p == 'admin-disputes' %}on{% endif %}"
+         href="{% url 'admin-disputes' %}">{% icon 'alert' %}Disputes</a>
+      <a class="{% if p == 'admin-system' %}on{% endif %}"
+         href="{% url 'admin-system' %}">{% icon 'settings' %}System and backup</a>
+      <a class="{% if p == 'admin-reports' %}on{% endif %}"
+         href="{% url 'admin-reports' %}">{% icon 'list' %}Reports</a>
+      <a class="{% if p == 'admin-payments' %}on{% endif %}"
+         href="{% url 'admin-payments' %}">{% icon 'chart' %}Payments and payouts</a>
+      <a class="{% if p == 'admin-firms' %}on{% endif %}"
+         href="{% url 'admin-firms' %}">{% icon 'store' %}Firms</a>
+      <a class="{% if p == 'admin-dispatch' %}on{% endif %}"
+         href="{% url 'admin-dispatch' %}">{% icon 'route' %}{% tr 'Dispatch and routes' %}</a>
+      <a class="{% if p == 'admin-audit' %}on{% endif %}"
+         href="{% url 'admin-audit' %}">{% icon 'list' %}Audit logs</a>
+      <a class="{% if p == 'admin-errors' %}on{% endif %}"
+         href="{% url 'admin-errors' %}">{% icon 'alert' %}Error tracker</a>
+      <a class="{% if p == 'admin-health' %}on{% endif %}"
+         href="{% url 'admin-health' %}">{% icon 'pulse' %}Fault tolerance</a>
+      <div class="cap mt-3">Staff and HR</div>
+      {% include "partials/side_hr.html" %}
+      <a class="{% if p == 'staff-portal' %}on{% endif %}"
+         href="{% url 'staff-portal' %}">{% icon 'home' %}My portal</a>
+      <a class="{% if p == 'survey-results' %}on{% endif %}"
+         href="{% url 'survey-results' %}">{% icon 'list' %}Survey results</a>
+      <a class="{% if p == 'model-eval' %}on{% endif %}"
+         href="{% url 'model-eval' %}">{% icon 'brain' %}Model evaluation</a>
+      <div class="cap mt-3">Data and AI</div>
+      <a class="{% if p == 'admin-analytics' %}on{% endif %}"
+         href="{% url 'admin-analytics' %}">{% icon 'chart' %}Analytics</a>
+      <a class="{% if p == 'admin-warehouse' %}on{% endif %}"
+         href="{% url 'admin-warehouse' %}">{% icon 'db' %}Data warehouse</a>
+      <a class="{% if p == 'admin-mining' %}on{% endif %}"
+         href="{% url 'admin-mining' %}">{% icon 'cpu' %}Data mining</a>
+      <a class="{% if p == 'models' %}on{% endif %}"
+         href="{% url 'models' %}">{% icon 'brain' %}Model training</a>
+      <a class="{% if p == 'scan' %}on{% endif %}" href="{% url 'scan' %}">{% icon 'scan' %}Test scan</a>
+    {% endif %}
+    {% if not user.is_staff_member %}
+      <div class="cap mt-3">{% tr 'Money and firms' %}</div>
+      <a class="{% if p == 'wallet' %}on{% endif %}"
+         href="{% url 'wallet' %}">{% icon 'chart' %}{% tr 'Wallet' %}</a>
+      <a class="{% if p == 'firms' %}on{% endif %}"
+         href="{% url 'firms' %}">{% icon 'map' %}{% tr 'Firms near me' %}</a>
+      <a class="{% if p == 'products' or p == 'product' %}on{% endif %}"
+         href="{% url 'products' %}">{% icon 'box' %}{% tr 'Reusable products' %}</a>
+      {% if user.role == "generator" or user.role == "buyer" %}
+        <a class="{% if p == 'product-orders' %}on{% endif %}"
+           href="{% url 'product-orders' %}">{% icon 'list' %}{% tr 'My product orders' %}</a>
+      {% endif %}
+    {% endif %}
+    <div class="cap mt-3">{% tr 'Communicate' %}</div>
+    <a class="{% if p == 'chat' or p == 'chat-room' %}on{% endif %}"
+       href="{% url 'chat' %}">{% icon 'chat' %}{% tr 'Messages' %}</a>
+    {% if user.role != "support" %}
+      <a class="{% if p == 'tickets' %}on{% endif %}"
+         href="{% url 'tickets' %}">{% icon 'help' %}{% tr 'Support tickets' %}</a>
+    {% endif %}
+    <a class="{% if p == 'notifications' %}on{% endif %}"
+       href="{% url 'notifications' %}">{% icon 'bell' %}{% tr 'Notifications' %}</a>
+    <a class="{% if p == 'profile' %}on{% endif %}"
+       href="{% url 'profile' %}">{% icon 'user' %}{% tr 'Profile' %}</a>
+  {% endwith %}
+</nav>

@@ -1,0 +1,50 @@
+{% extends "app.html" %}
+{% load static ca %}
+{% block title %}Firm registration{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
+{% endblock %}
+{% block content %}
+  <div class="eyebrow">Manufacturer</div><h1 class="h2 mb-1">{% if firm %}Your firm and service range{% else %}Register your firm{% endif %}</h1>
+  <p class="small text-secondary">Members within your range see your firm and products first, so nobody has to travel far. {% if firm and not firm.verified %}<b class="text-warning">Awaiting verification by an administrator.</b>{% elif firm %}<span class="text-success">Verified</span>{% endif %}</p>
+  <form method="post" class="card">
+    <div class="card-body">
+      {% csrf_token %}
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label small text-secondary">Firm name</label>{{ form.name }}
+          <div class="text-danger small">{{ form.name.errors.0 }}</div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small text-secondary">Contact phone</label>{{ form.phone }}
+          <div class="text-danger small">{{ form.phone.errors.0 }}</div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small text-secondary">Area</label>{{ form.area }}
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small text-secondary">Service radius (km)</label>{{ form.radius_km }}
+          <div class="text-danger small">{{ form.radius_km.errors.0 }}</div>
+        </div>
+        <div class="col-12">
+          <label class="form-label small text-secondary">About</label>{{ form.about }}
+        </div>
+        <div class="col-12"><label class="form-label small text-secondary">Materials you buy</label><div class="d-flex flex-wrap gap-3">{% for c in form.materials %}<label class="small d-flex gap-1 align-items-center">{{ c.tag }} {{ c.choice_label }}</label>{% endfor %}</div></div></div>
+      <label class="form-label small text-secondary mt-3">Firm location and range <span class="xs">(click the map or use GPS; the circle is the area you serve)</span></label>
+      {{ form.lat }}{{ form.lon }}
+      <div class="map-box" id="fmap"></div>
+      <div class="text-danger small">{{ form.non_field_errors.0 }}</div>
+      <button type="button" class="btn btn-soft btn-sm mt-2" id="gps">Use my location</button>
+      <div><button class="btn btn-accent mt-3">{% if firm %}Save{% else %}Register firm{% endif %}</button></div></div></form>
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+  <script src="{% static 'js/map.js' %}"></script>
+  <script>
+document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('#main input:not([type=checkbox]):not([type=hidden]),#main select,#main textarea').forEach(e=>e.classList.add(e.tagName==='SELECT'?'form-select':'form-control'));
+const la=document.getElementById('id_lat'),lo=document.getElementById('id_lon'),r=document.getElementById('id_radius_km');let ring=null,pk=null;
+pk=CAMap.picker(document.getElementById('fmap'),la,lo,la.value&&lo.value?[+la.value,+lo.value]:null,(a,b)=>draw(a,b));
+function draw(a,b){if(!pk)return;if(ring)pk.map.removeLayer(ring);ring=L.circle([a||+la.value,b||+lo.value],{radius:(+r.value||30)*1000,color:'#17c3b2',weight:1,fillOpacity:.07}).addTo(pk.map)}
+r.addEventListener('input',()=>la.value&&draw());document.getElementById('gps').onclick=()=>pk.locate().catch(()=>alert('Could not read GPS. Click the map instead.'));if(la.value)draw()});
+  </script>
+{% endblock %}

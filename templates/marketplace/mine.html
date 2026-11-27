@@ -1,0 +1,32 @@
+{% extends "app.html" %}
+{% load ca %}
+{% block title %}My listings{% endblock %}
+{% block content %}
+  <div class="d-flex justify-content-between align-items-end mb-3"><div><div class="eyebrow">Marketplace</div><h1 class="h2 mb-0">My listings</h1></div><a class="btn btn-accent" href="{% url 'listing-new' %}">New listing</a></div>
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Material</th>
+            <th>kg</th>
+            <th>Area</th>
+            <th>Value</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for l in items %}<tr><td>{{ l.material.name }}</td><td>{{ l.kg }}</td><td>{{ l.area }}</td><td>{{ l.value|kes }}</td><td><span class="badge badge-soft">{{ l.get_status_display }}</span></td><td><a href="{% url 'listing' l.pk %}">Open</a></td></tr>
+          {% empty %}
+            <tr>
+              <td colspan="6">
+                {% include "partials/empty.html" with title="Nothing listed yet" text="Scan an item with your camera or create a listing, then request a pickup." cta="Scan an item" href="/scan/" icon="scan" %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

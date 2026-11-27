@@ -1,0 +1,50 @@
+{% extends "app.html" %}
+{% load ca %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+  <div class="eyebrow">Welcome back, {{ user.name|truncatechars:20 }}</div>
+  <h1 class="h2 mb-3">Your waste, turned into value</h1>
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-xl-3">
+      <div class="card kpi p-3">
+        <div class="cap">Open listings</div>
+        <div class="v">{{ n_open }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="card kpi p-3">
+        <div class="cap">Recoverable kg</div>
+        <div class="v">{{ rec }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="card kpi p-3">
+        <div class="cap">Estimated value</div>
+        <div class="v">{{ val|kes }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="card kpi p-3">
+        <div class="cap">CO₂e avoided (kg)</div>
+        <div class="v">{{ co2 }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="row g-3"><div class="col-lg-6"><div class="card h-100"><div class="card-body"><div class="shead"><span class="cap">Start here</span></div><div class="d-flex gap-2 flex-wrap"><a class="btn btn-accent" href="{% url 'scan' %}">{% icon 'scan' %} Scan an item</a><a class="btn btn-soft" href="{% url 'listing-new' %}">New listing</a><a class="btn btn-soft" href="{% url 'pickups' %}">Pickups</a></div>
+    <div class="cap mt-4 mb-2">Recent scans</div>{% for s in scans %}<div class="d-flex justify-content-between small py-1 text-capitalize"><span>{{ s.predicted }}</span><span class="text-secondary">{{ s.confidence|pct }}</span></div>{% empty %}<div class="small text-secondary">No scans yet.</div>{% endfor %}</div></div></div>
+    <div class="col-lg-6"><div class="card h-100"><div class="card-body"><div class="cap mb-2">Orders on your listings</div>{% for o in orders %}<a class="d-flex justify-content-between small py-1 text-decoration-none"
+                                                                                                                                                    href="{% url 'order-detail' o.pk %}"><span>#{{ o.pk }} {{ o.listing.material.name }}</span><span>{{ o.amount|kes }} · {{ o.get_status_display }}</span></a>{% empty %}<div class="small text-secondary">No orders yet.</div>{% endfor %}
+      <div class="cap mt-4 mb-2">Pickups</div>{% for p in pickups %}<div class="d-flex justify-content-between small py-1"><span>{{ p.listing.material.name }}</span><span>{{ p.get_status_display }}</span></div>{% empty %}<div class="small text-secondary">None.</div>{% endfor %}</div></div></div></div>
+  <div class="row g-3 mt-1">
+    <div class="col-lg-6">
+      {% with series=chart1.0 total=chart1.1 %}
+        {% include "partials/bars.html" with title="Kilograms listed per week" unit="kg" %}
+      {% endwith %}
+    </div>
+    <div class="col-lg-6">
+      {% with series=chart2.0 total=chart2.1 %}
+        {% include "partials/bars.html" with title="CO2 avoided per week (kg)" unit="kg" %}
+      {% endwith %}
+    </div>
+  </div>
+{% endblock %}
