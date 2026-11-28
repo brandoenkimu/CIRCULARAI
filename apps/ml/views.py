@@ -84,9 +84,12 @@ def scan_feedback(request, pk):
         return JsonResponse({'error': 'Unknown class'}, status=400)
     s.corrected = label
     s.save()
-    d = settings.ML_FEEDBACK / label
-    d.mkdir(parents=True, exist_ok=True)
-    (d / f'scan{s.pk}.jpg').write_bytes(s.image.read())
+    try:  # best effort: a read-only host (Vercel) cannot keep the file, the corrected label is still saved
+        d = settings.ML_FEEDBACK / label
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f'scan{s.pk}.jpg').write_bytes(s.image.read())
+    except OSError:
+        pass
     audit(request, 'scan.feedback', f'#{s.pk}: {s.predicted} -> {label}')
     return JsonResponse({'ok': True})
 
