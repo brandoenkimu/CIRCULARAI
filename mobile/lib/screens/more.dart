@@ -1,0 +1,715 @@
+import 'package:flutter/material.dart';
+
+import '../core/api.dart';
+import '../core/format.dart';
+import '../core/session.dart';
+import '../core/theme.dart';
+import '../widgets/common.dart';
+import 'auth.dart';
+import 'chat.dart';
+import 'extras.dart';
+import 'firms.dart';
+import 'home.dart';
+import 'market.dart';
+import 'orders.dart';
+import 'pickups.dart';
+
+/// "More" tab: profile card and links to everything else.
+class MoreTab extends StatelessWidget {
+  const MoreTab({super.key});
+
+  void _push(BuildContext c, Widget w) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => w));
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Session.of(context);
+    final muted = mutedOf(context);
+    return Column(children: [
+      const TabHeader('More'),
+      Expanded(
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
+          Panel(
+            onTap: () => _push(context, const ProfileScreen()),
+            child: Row(children: [
+              Avatar(s.name, size: 54),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(s.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  Text('${roleLabel(s.role)} · ${s.user?['area'] ?? ''}', style: TextStyle(color: muted)),
+                ]),
+              ),
+              Icon(Icons.chevron_right, color: muted),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          _Item(Icons.account_balance_wallet_outlined, 'Wallet', 'Earnings, payouts and fees', () => _push(context, const WalletScreen())),
+          _Item(Icons.notifications_none, 'Notifications', 'Orders, pickups and messages', () async {
+            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+            if (context.mounted) Session.of(context).refreshCounts();
+          }, badge: s.unreadNotifications),
+          _Item(Icons.storefront_outlined, 'Marketplace', 'Browse recovered material', () => _push(context, const MarketScreen())),
+          _Item(Icons.shopping_bag_outlined, 'Shop', 'Products from verified firms', () => _push(context, const ShopScreen())),
+          if (s.isGenerator) _Item(Icons.local_shipping_outlined, 'My pickups', 'Track your collections', () => _push(context, const PickupsScreen())),
+          if (s.isGenerator || s.isCollector) _Item(Icons.receipt_long_outlined, 'Orders', 'Sales of your material', () => _push(context, const OrdersScreen())),
+          if (s.isBuyer) _Item(Icons.inventory_2_outlined, 'Product orders', 'Things you bought from firms', () => _push(context, const ProductOrdersScreen())),
+          _Item(Icons.factory_outlined, 'Firms', 'Verified manufacturers near you', () => _push(context, const FirmsScreen())),
+          if (s.role == 'manufacturer') _Item(Icons.business_outlined, 'My firm', 'Products, range and incoming orders', () => _push(context, const MyFirmScreen())),
+          _Item(Icons.eco_outlined, 'My impact', 'Waste diverted and your certificate', () => _push(context, const ImpactScreen())),
+          _Item(Icons.help_outline, 'Help centre', 'Answers to common questions', () => _push(context, const HelpScreen())),
+          _Item(Icons.rate_review_outlined, 'Usability survey', 'Tell us how the app feels', () => _push(context, const SurveyScreen())),
+          _Item(Icons.support_agent, 'Help and support', 'Open a ticket and chat with us', () => _push(context, const SupportScreen())),
+          _Item(Icons.settings_outlined, 'Settings', 'Theme, server, password, privacy', () => _push(context, const SettingsScreen())),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Brand.bad,
+              minimumSize: const Size.fromHeight(50),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            ),
+            onPressed: () async {
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Sign out?'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Stay')),
+                    FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sign out')),
+                  ],
+                ),
+              );
+              if (ok == true) await s.logout();
+            },
+            icon: const Icon(Icons.logout),
+            label: const Text('Sign out'),
+          ),
+        ]),
+      ),
+    ]);
+  }
+}
+
+class _Item extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String text;
+  final VoidCallback onTap;
+  final int badge;
+  const _Item(this.icon, this.title, this.text, this.onTap, {this.badge = 0});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Panel(
+          onTap: onTap,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(color: Brand.teal.withOpacity(0.14), borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, color: Brand.teal),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(text, style: TextStyle(color: mutedOf(context), fontSize: 12.5)),
+              ]),
+            ),
+            if (badge > 0) Badge(label: Text('$badge')),
+            const SizedBox(width: 6),
+            Icon(Icons.chevron_right, color: mutedOf(context)),
+          ]),
+        ),
+      );
+}
+
+// ------------------------------------------------------------------------ wallet
+class WalletScreen extends StatelessWidget {
+  const WalletScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Session.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Wallet')),
+      body: SafeArea(
+        child: Loader(
+          load: () => s.api.get('wallet/'),
+          builder: (context, d, reload) {
+            final bal = d['balance'] as Map<String, dynamic>;
+            final items = ((d['items'] as List<dynamic>?) ?? <dynamic>[]).cast<Map<String, dynamic>>();
+            final tariff = d['tariff'] as Map<String, dynamic>;
+            return ListView(padding: const EdgeInsets.all(16), children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(gradient: Brand.gradient, borderRadius: BorderRadius.circular(22)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Owed to you', style: TextStyle(color: Color(0xCC03140F), fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Text(kes(bal['owed'] as num),
+                      style: const TextStyle(color: Color(0xFF03140F), fontSize: 34, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 10),
+                  Text('Paid out so far: ${kes(bal['paid'] as num)}',
+                      style: const TextStyle(color: Color(0xCC03140F))),
+                ]),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Payouts are sent to your M-Pesa number by the platform. Platform fee ${(d['fee_percent'] as num).toStringAsFixed(0)}%. '
+                'Collection tariff: KES ${tariff['BASE']} + ${tariff['PER_KG']}/kg + ${tariff['PER_KM']}/km.',
+                style: TextStyle(color: mutedOf(context), fontSize: 12.5),
+              ),
+              const Section('Activity'),
+              if (items.isEmpty)
+                const EmptyState(icon: Icons.account_balance_wallet_outlined, title: 'No activity yet'),
+              for (final t in items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Panel(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(t['kind_label'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          Text(
+                            [shortTime(t['created'] as String?), if ((t['reference'] as String).isNotEmpty) t['reference']].join(' · '),
+                            style: TextStyle(color: mutedOf(context), fontSize: 12.5),
+                          ),
+                        ]),
+                      ),
+                      Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        Text(kes(t['amount'] as num), style: const TextStyle(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 4),
+                        StatusPill(t['status'] as String),
+                      ]),
+                    ]),
+                  ),
+                ),
+            ]);
+          },
+        ),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ notifications
+class NotificationsScreen extends StatefulWidget {
+  const NotificationsScreen({super.key});
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // opening the list counts as reading it (the dots stay visible until you leave)
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Session.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Notifications'),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              final r = await guard(context, () => s.api.post('notifications/read/'));
+              if (r != null && context.mounted) {
+                s.refreshCounts();
+                toast(context, 'All marked as read.');
+              }
+            },
+            child: const Text('Mark all read'),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Loader(
+          load: () => s.api.get('notifications/'),
+          builder: (context, d, reload) {
+            final items = ((d['items'] as List<dynamic>?) ?? <dynamic>[]).cast<Map<String, dynamic>>();
+            if (items.isEmpty) {
+              return ListView(children: const [
+                SizedBox(height: 80),
+                EmptyState(icon: Icons.notifications_none, title: 'Nothing new', text: 'Alerts about orders, pickups and messages show up here.'),
+              ]);
+            }
+            return ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              itemCount: items.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              itemBuilder: (context, i) {
+                final n = items[i];
+                final unread = n['read'] != true;
+                return Panel(
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, right: 12),
+                      child: Icon(Icons.circle, size: 10, color: unread ? Brand.teal : Colors.transparent),
+                    ),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(n['title'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
+                        if ((n['body'] as String).isNotEmpty) Text(n['body'] as String),
+                        const SizedBox(height: 4),
+                        Text(shortTime(n['created'] as String?), style: TextStyle(color: mutedOf(context), fontSize: 12)),
+                      ]),
+                    ),
+                  ]),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+// -------------------------------------------------------------------------- shop
+class ShopScreen extends StatelessWidget {
+  const ShopScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Session.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Shop')),
+      body: SafeArea(
+        child: Loader(
+          load: () => s.api.get('products/'),
+          builder: (context, d, reload) {
+            final items = ((d['items'] as List<dynamic>?) ?? <dynamic>[]).cast<Map<String, dynamic>>();
+            if (items.isEmpty) {
+              return ListView(children: const [
+                SizedBox(height: 80),
+                EmptyState(icon: Icons.shopping_bag_outlined, title: 'No products yet', text: 'Verified firms will list products made from recycled material.'),
+              ]);
+            }
+            return GridView.builder(
+              padding: const EdgeInsets.all(16),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 0.78,
+              ),
+              itemCount: items.length,
+              itemBuilder: (context, i) {
+                final p = items[i];
+                return Panel(
+                  padding: EdgeInsets.zero,
+                  onTap: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => ProductScreen(product: p))),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: NetImage(p['photo'] as String?, radius: 0)),
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(p['name'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                        Text((p['firm'] as Map<String, dynamic>)['name'] as String,
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: mutedOf(context), fontSize: 12)),
+                        const SizedBox(height: 4),
+                        Text(kes(p['price'] as num), style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.teal)),
+                      ]),
+                    ),
+                  ]),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class ProductScreen extends StatefulWidget {
+  final Map<String, dynamic> product;
+  const ProductScreen({required this.product});
+
+  @override
+  State<ProductScreen> createState() => _ProductScreenState();
+}
+
+class _ProductScreenState extends State<ProductScreen> {
+  int _qty = 1;
+  bool _deliver = false;
+  bool _busy = false;
+
+  Future<void> _order({bool far = false}) async {
+    final s = Session.of(context);
+    final p = widget.product;
+    setState(() => _busy = true);
+    try {
+      final r = await s.api.post('products/${p['id']}/buy/', body: {'qty': _qty, 'deliver': _deliver, 'far': far});
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => ProductOrderScreen(order: r['order'] as Map<String, dynamic>)));
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.code == 'far') {
+        final go = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Far from this firm'),
+            content: Text(e.message),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Order anyway')),
+            ],
+          ),
+        );
+        if (go == true && mounted) await _order(far: true);
+      } else {
+        toast(context, e.message, error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.product;
+    final stock = p['stock'] as int;
+    final firm = p['firm'] as Map<String, dynamic>;
+    return Scaffold(
+      appBar: AppBar(title: Text(p['name'] as String)),
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          NetImage(p['photo'] as String?, height: 220),
+          const SizedBox(height: 14),
+          Text(p['name'] as String, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+          Text('${firm['name']} · ${firm['area']}', style: TextStyle(color: mutedOf(context))),
+          const SizedBox(height: 8),
+          if ((p['about'] as String).isNotEmpty) Text(p['about'] as String),
+          const SizedBox(height: 14),
+          Text(kes(p['price'] as num), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Brand.teal)),
+          Text('$stock in stock', style: TextStyle(color: mutedOf(context))),
+          const SizedBox(height: 14),
+          if (stock > 0)
+            Panel(
+              child: Column(children: [
+                Row(children: [
+                  const Text('Quantity', style: TextStyle(fontWeight: FontWeight.w700)),
+                  const Spacer(),
+                  IconButton(onPressed: _qty > 1 ? () => setState(() => _qty--) : null, icon: const Icon(Icons.remove_circle_outline)),
+                  Text('$_qty', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  IconButton(onPressed: _qty < stock ? () => setState(() => _qty++) : null, icon: const Icon(Icons.add_circle_outline)),
+                ]),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Deliver to me'),
+                  subtitle: const Text('A collector brings it for a small fee'),
+                  value: _deliver,
+                  onChanged: (v) => setState(() => _deliver = v),
+                ),
+              ]),
+            ),
+          const SizedBox(height: 16),
+          GradientButton(
+            label: stock > 0 ? 'Order ${kes((p['price'] as num) * _qty)}' : 'Out of stock',
+            busy: _busy,
+            onPressed: stock > 0 ? _order : null,
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+// ----------------------------------------------------------------------- support
+class SupportScreen extends StatefulWidget {
+  const SupportScreen({super.key});
+
+  @override
+  State<SupportScreen> createState() => _SupportScreenState();
+}
+
+class _SupportScreenState extends State<SupportScreen> {
+  final _subject = TextEditingController();
+  bool _busy = false;
+  int _key = 0;
+
+  @override
+  void dispose() {
+    _subject.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open() async {
+    final s = Session.of(context);
+    setState(() => _busy = true);
+    final r = await guard(context, () => s.api.post('tickets/', body: {'subject': _subject.text.trim()}));
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (r != null) {
+      _subject.clear();
+      setState(() => _key++);
+      toast(context, 'Ticket opened. An agent will reply in chat.');
+      final cid = r['conversation'];
+      if (cid is int) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatRoomScreen(id: cid, name: 'Support')));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Session.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Help and support')),
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          Panel(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('What do you need help with?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _subject,
+                maxLength: 120,
+                decoration: const InputDecoration(hintText: 'For example: my pickup is late'),
+              ),
+              const SizedBox(height: 6),
+              GradientButton(label: 'Open a ticket', busy: _busy, onPressed: _open),
+            ]),
+          ),
+          const Section('Your tickets'),
+          SizedBox(
+            height: 320,
+            child: Loader(
+              key: ValueKey(_key),
+              load: () => s.api.get('tickets/'),
+              builder: (context, d, reload) {
+                final items = ((d['items'] as List<dynamic>?) ?? <dynamic>[]).cast<Map<String, dynamic>>();
+                if (items.isEmpty) {
+                  return ListView(children: const [
+                    EmptyState(icon: Icons.support_agent, title: 'No tickets', text: 'Open one above and we will reply in chat.'),
+                  ]);
+                }
+                return ListView.separated(
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  itemBuilder: (_, i) => Panel(
+                    child: Row(children: [
+                      Expanded(child: Text('#${items[i]['id']} ${items[i]['subject']}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                      StatusPill(items[i]['status'] as String),
+                    ]),
+                  ),
+                );
+              },
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+// ----------------------------------------------------------------------- profile
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  late final TextEditingController _name;
+  late final TextEditingController _phone;
+  late String _area;
+  late bool _sms;
+  late bool _wa;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final u = Session.read(context).user ?? <String, dynamic>{};
+    _name = TextEditingController(text: u['name'] as String? ?? '');
+    _phone = TextEditingController(text: u['phone'] as String? ?? '');
+    _area = u['area'] as String? ?? kAreas.first;
+    if (!kAreas.contains(_area)) _area = kAreas.first;
+    _sms = u['sms_alerts'] as bool? ?? true;
+    _wa = u['whatsapp_alerts'] as bool? ?? false;
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final s = Session.of(context);
+    setState(() => _busy = true);
+    final r = await guard(context, () => s.api.patch('me/', body: {
+          'name': _name.text.trim(),
+          'phone': _phone.text.trim(),
+          'area': _area,
+          'sms_alerts': _sms,
+          'whatsapp_alerts': _wa,
+        }));
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (r != null) {
+      await s.refreshUser();
+      if (mounted) toast(context, 'Profile saved.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final u = Session.of(context).user ?? <String, dynamic>{};
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profile')),
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          Center(child: Avatar(u['name'] as String? ?? '', size: 78)),
+          const SizedBox(height: 8),
+          Center(child: Text(u['email'] as String? ?? '', style: TextStyle(color: mutedOf(context)))),
+          const SizedBox(height: 6),
+          Center(
+            child: Pill(u['email_verified'] == true ? 'Email confirmed' : 'Email not confirmed',
+                color: u['email_verified'] == true ? Brand.ok : Brand.warn),
+          ),
+          const SizedBox(height: 20),
+          TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Full name')),
+          const SizedBox(height: 12),
+          TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone (M-Pesa number)')),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: _area,
+            decoration: const InputDecoration(labelText: 'Area'),
+            items: [for (final a in kAreas) DropdownMenuItem(value: a, child: Text(a))],
+            onChanged: (v) => setState(() => _area = v ?? _area),
+          ),
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('SMS alerts'), value: _sms, onChanged: (v) => setState(() => _sms = v)),
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('WhatsApp alerts'), value: _wa, onChanged: (v) => setState(() => _wa = v)),
+          const SizedBox(height: 10),
+          GradientButton(label: 'Save changes', busy: _busy, onPressed: _save),
+        ]),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------- settings
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  Future<void> _password(BuildContext context) async {
+    final s = Session.of(context);
+    final cur = TextEditingController();
+    final next = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Change password'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: cur, obscureText: true, decoration: const InputDecoration(labelText: 'Current password')),
+          const SizedBox(height: 10),
+          TextField(controller: next, obscureText: true, decoration: const InputDecoration(labelText: 'New password')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Change')),
+        ],
+      ),
+    );
+    if (ok == true && context.mounted) {
+      final r = await guard(context, () => s.api.post('auth/password/', body: {'current': cur.text, 'new': next.text}));
+      if (r != null && context.mounted) toast(context, 'Password changed. Other phones were signed out.');
+    }
+    cur.dispose();
+    next.dispose();
+  }
+
+  Future<void> _delete(BuildContext context) async {
+    final s = Session.of(context);
+    final pw = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete your account?'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Your personal details are removed. Money records are kept without your name, as the law requires. '
+              'You cannot delete while money is still owed to you.'),
+          const SizedBox(height: 12),
+          TextField(controller: pw, obscureText: true, decoration: const InputDecoration(labelText: 'Enter your password')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Brand.bad),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && context.mounted) {
+      final r = await guard(context, () => s.api.post('me/delete/', body: {'password': pw.text}));
+      if (r != null) await s.expire();
+    }
+    pw.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Session.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Settings')),
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          Panel(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Appearance', style: TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 10),
+              SegmentedButton<ThemeMode>(
+                segments: const [
+                  ButtonSegment(value: ThemeMode.dark, label: Text('Dark'), icon: Icon(Icons.dark_mode_outlined)),
+                  ButtonSegment(value: ThemeMode.light, label: Text('Light'), icon: Icon(Icons.light_mode_outlined)),
+                ],
+                selected: {s.themeMode},
+                onSelectionChanged: (v) => s.setTheme(v.first),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          _Item(Icons.dns_outlined, 'Server', s.baseUrl, () => showServerDialog(context)),
+          _Item(Icons.lock_outline, 'Change password', 'Signs out your other phones', () => _password(context)),
+          const Section('Privacy'),
+          Text('You can see and remove the data we hold about you. Messages you sent are cleared when you delete your account.',
+              style: TextStyle(color: mutedOf(context), fontSize: 13)),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Brand.bad,
+              minimumSize: const Size.fromHeight(50),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            ),
+            onPressed: () => _delete(context),
+            icon: const Icon(Icons.delete_forever_outlined),
+            label: const Text('Delete my account'),
+          ),
+          const SizedBox(height: 24),
+          Center(child: Text('CircularAI 1.0', style: TextStyle(color: mutedOf(context), fontSize: 12))),
+        ]),
+      ),
+    );
+  }
+}
