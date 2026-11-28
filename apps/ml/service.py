@@ -23,6 +23,9 @@ def load(mv):
     import onnxruntime as ort
 
     d = Path(mv.path)
+    if not (d / 'waste_cnn.onnx').exists():
+        # The path was saved on another machine (e.g. C:\\...\\ml_models\\v3): use the same folder name here.
+        d = settings.ML_DIR / d.name.replace('\\', '/').split('/')[-1]
     so = ort.SessionOptions()
     so.intra_op_num_threads = 2
     sess = ort.InferenceSession(str(d / 'waste_cnn.onnx'), so, providers=['CPUExecutionProvider'])

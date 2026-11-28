@@ -1,0 +1,312 @@
+{
+ "classes": [
+  "cardboard",
+  "glass",
+  "metal",
+  "paper",
+  "plastic",
+  "trash"
+ ],
+ "size": 176,
+ "mean": [
+  0.48500001430511475,
+  0.4560000002384186,
+  0.4059999883174896
+ ],
+ "std": [
+  0.2290000021457672,
+  0.2240000069141388,
+  0.22499999403953552
+ ],
+ "val_acc": 0.9105,
+ "epochs": 40,
+ "train_images": 2028,
+ "val_images": 503,
+ "confusion": [
+  [
+   72,
+   0,
+   1,
+   7,
+   0,
+   0
+  ],
+  [
+   0,
+   93,
+   4,
+   0,
+   3,
+   0
+  ],
+  [
+   0,
+   5,
+   75,
+   0,
+   2,
+   0
+  ],
+  [
+   1,
+   0,
+   2,
+   111,
+   1,
+   3
+  ],
+  [
+   0,
+   4,
+   4,
+   0,
+   88,
+   0
+  ],
+  [
+   0,
+   1,
+   1,
+   6,
+   0,
+   19
+  ]
+ ],
+ "per_class": {
+  "cardboard": {
+   "precision": 0.986,
+   "recall": 0.9,
+   "support": 80
+  },
+  "glass": {
+   "precision": 0.903,
+   "recall": 0.93,
+   "support": 100
+  },
+  "metal": {
+   "precision": 0.862,
+   "recall": 0.915,
+   "support": 82
+  },
+  "paper": {
+   "precision": 0.895,
+   "recall": 0.941,
+   "support": 118
+  },
+  "plastic": {
+   "precision": 0.936,
+   "recall": 0.917,
+   "support": 96
+  },
+  "trash": {
+   "precision": 0.864,
+   "recall": 0.704,
+   "support": 27
+  }
+ },
+ "history": [
+  {
+   "epoch": 1,
+   "loss": 0.8019,
+   "val_acc": 0.8211
+  },
+  {
+   "epoch": 2,
+   "loss": 0.5457,
+   "val_acc": 0.8449
+  },
+  {
+   "epoch": 3,
+   "loss": 0.4718,
+   "val_acc": 0.8648
+  },
+  {
+   "epoch": 4,
+   "loss": 0.4302,
+   "val_acc": 0.8767
+  },
+  {
+   "epoch": 5,
+   "loss": 0.4113,
+   "val_acc": 0.8748
+  },
+  {
+   "epoch": 6,
+   "loss": 0.387,
+   "val_acc": 0.8887
+  },
+  {
+   "epoch": 7,
+   "loss": 0.3641,
+   "val_acc": 0.8867
+  },
+  {
+   "epoch": 8,
+   "loss": 0.3594,
+   "val_acc": 0.8867
+  },
+  {
+   "epoch": 9,
+   "loss": 0.3562,
+   "val_acc": 0.8926
+  },
+  {
+   "epoch": 10,
+   "loss": 0.3444,
+   "val_acc": 0.8966
+  },
+  {
+   "epoch": 11,
+   "loss": 0.3396,
+   "val_acc": 0.8807
+  },
+  {
+   "epoch": 12,
+   "loss": 0.3359,
+   "val_acc": 0.8907
+  },
+  {
+   "epoch": 13,
+   "loss": 0.33,
+   "val_acc": 0.8946
+  },
+  {
+   "epoch": 14,
+   "loss": 0.327,
+   "val_acc": 0.9046
+  },
+  {
+   "epoch": 15,
+   "loss": 0.3255,
+   "val_acc": 0.8986
+  },
+  {
+   "epoch": 16,
+   "loss": 0.3222,
+   "val_acc": 0.9006
+  },
+  {
+   "epoch": 17,
+   "loss": 0.3235,
+   "val_acc": 0.9026
+  },
+  {
+   "epoch": 18,
+   "loss": 0.3195,
+   "val_acc": 0.9105
+  },
+  {
+   "epoch": 19,
+   "loss": 0.3203,
+   "val_acc": 0.8966
+  },
+  {
+   "epoch": 20,
+   "loss": 0.3163,
+   "val_acc": 0.9026
+  },
+  {
+   "epoch": 21,
+   "loss": 0.3145,
+   "val_acc": 0.8986
+  },
+  {
+   "epoch": 22,
+   "loss": 0.3123,
+   "val_acc": 0.9006
+  },
+  {
+   "epoch": 23,
+   "loss": 0.3106,
+   "val_acc": 0.8946
+  },
+  {
+   "epoch": 24,
+   "loss": 0.312,
+   "val_acc": 0.8986
+  },
+  {
+   "epoch": 25,
+   "loss": 0.3103,
+   "val_acc": 0.9066
+  },
+  {
+   "epoch": 26,
+   "loss": 0.3095,
+   "val_acc": 0.9026
+  },
+  {
+   "epoch": 27,
+   "loss": 0.3072,
+   "val_acc": 0.9066
+  },
+  {
+   "epoch": 28,
+   "loss": 0.3077,
+   "val_acc": 0.9066
+  },
+  {
+   "epoch": 29,
+   "loss": 0.3043,
+   "val_acc": 0.9026
+  },
+  {
+   "epoch": 30,
+   "loss": 0.3062,
+   "val_acc": 0.9046
+  },
+  {
+   "epoch": 31,
+   "loss": 0.3053,
+   "val_acc": 0.9066
+  },
+  {
+   "epoch": 32,
+   "loss": 0.3038,
+   "val_acc": 0.9006
+  },
+  {
+   "epoch": 33,
+   "loss": 0.3057,
+   "val_acc": 0.9006
+  },
+  {
+   "epoch": 34,
+   "loss": 0.303,
+   "val_acc": 0.9066
+  },
+  {
+   "epoch": 35,
+   "loss": 0.3058,
+   "val_acc": 0.9046
+  },
+  {
+   "epoch": 36,
+   "loss": 0.3038,
+   "val_acc": 0.9026
+  },
+  {
+   "epoch": 37,
+   "loss": 0.3038,
+   "val_acc": 0.9006
+  },
+  {
+   "epoch": 38,
+   "loss": 0.3029,
+   "val_acc": 0.9085
+  },
+  {
+   "epoch": 39,
+   "loss": 0.3029,
+   "val_acc": 0.9046
+  },
+  {
+   "epoch": 40,
+   "loss": 0.3037,
+   "val_acc": 0.9046
+  }
+ ],
+ "seconds": 390.8,
+ "dataset": "C:\\Users\\bente\\OneDrive\\Desktop\\circular\\circularai\\ml_models\\_data_v9",
+ "backbone": "MobileNetV2 x1.0 (ImageNet, frozen) + MLP head"
+}
