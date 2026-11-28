@@ -78,7 +78,7 @@ def signup(request):
     return JsonResponse({'token': ApiToken.issue(u, str(d.get('device', ''))), 'user': ser.user(u)})
 
 
-@endpoint('POST')
+@endpoint('POST', staff='any')
 def logout(request):
     request.token.delete()
     return JsonResponse({'ok': True})
@@ -93,7 +93,7 @@ def resend_verification(request):
     return JsonResponse({'ok': True})
 
 
-@endpoint('GET', 'PATCH')
+@endpoint('GET', 'PATCH', staff='any')
 def me(request):
     u = request.user
     if request.method == 'PATCH':
@@ -129,7 +129,7 @@ def me(request):
     return JsonResponse({'user': ser.user(u)})
 
 
-@endpoint('POST', rate=('password', 5, 600))
+@endpoint('POST', rate=('password', 5, 600), staff='any')
 def change_password(request):
     d = data(request)
     u = request.user
@@ -224,13 +224,13 @@ def _convs(u):
     return Conversation.objects.filter(Q(user_a=u) | Q(user_b=u))
 
 
-@endpoint('GET')
+@endpoint('GET', staff='any')
 def notifications(request):
     rows = request.user.notifications.all()[:60]
     return JsonResponse({'items': [ser.notification(n) for n in rows]})
 
 
-@endpoint('POST')
+@endpoint('POST', staff='any')
 def notifications_read(request):
     request.user.notifications.filter(read=False).update(read=True)
     return JsonResponse({'ok': True})

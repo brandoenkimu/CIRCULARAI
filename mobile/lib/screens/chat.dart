@@ -114,7 +114,7 @@ class _ChatTabState extends State<ChatTab> {
                               style: TextStyle(color: muted, fontSize: 12)),
                         ]),
                       ),
-                      const Icon(Icons.add_comment_outlined, color: Brand.teal),
+                       Icon(Icons.add_comment_outlined, color: Brand.teal),
                     ]),
                   ),
                 ),
@@ -375,7 +375,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                 decoration: BoxDecoration(
                   color: Brand.teal.withOpacity(0.10),
                   borderRadius: BorderRadius.circular(12),
-                  border: const Border(left: BorderSide(color: Brand.teal, width: 3)),
+                  border:  Border(left: BorderSide(color: Brand.teal, width: 3)),
                 ),
                 child: Row(children: [
                   Expanded(
@@ -429,7 +429,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                 ),
                 const SizedBox(width: 6),
                 Container(
-                  decoration: const BoxDecoration(gradient: Brand.gradient, shape: BoxShape.circle),
+                  decoration:  BoxDecoration(gradient: Brand.gradient, shape: BoxShape.circle),
                   child: IconButton(
                     icon: _sending
                         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF03140F)))

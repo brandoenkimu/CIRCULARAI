@@ -88,6 +88,18 @@ String roleLabel(String r) {
       return 'Recycler / buyer';
     case 'manufacturer':
       return 'Manufacturer / firm';
+    case 'support':
+      return 'Support agent';
+    case 'developer':
+      return 'Developer';
+    case 'maintenance':
+      return 'Maintenance';
+    case 'analyst':
+      return 'Data analyst';
+    case 'hr':
+      return 'HR manager';
+    case 'admin':
+      return 'Administrator';
     default:
       return r;
   }

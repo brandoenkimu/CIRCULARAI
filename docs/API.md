@@ -57,3 +57,28 @@ Send `Authorization: Bearer <token>` on every call except `meta/`, `auth/login/`
 | GET | payments/<id>/receipt/ | receipt data |
 | GET | impact/, certificate/ | recovery totals and certificate data |
 | GET/POST | survey/, help/ | usability survey and FAQ |
+
+## Staff API (`/api/v1/staff/...`)
+
+Staff sign in with a password **and** an emailed 6-digit code, exactly like the website. A staff token lasts 12 hours and is a different kind of token from a member token: a member token is refused on staff endpoints and the reverse. Endpoints marked "any" (me, logout, password, notifications, devices, chat) accept either.
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | staff/auth/login/ `{ident, password}` | returns `{challenge, email_hint, expires_in}` (and `dev_code` in developer mode) |
+| POST | staff/auth/verify/ `{challenge, code, device}` | returns `{token, user, tools}`; 3 tries per code |
+| POST | staff/auth/resend/ `{challenge}` | new code, at most every 30 s |
+| GET | staff/portal/ | profile, today's attendance, month hours, latest payslips, `tools` allowed for this role |
+| POST | staff/clock/ | clock in, then clock out |
+| GET | staff/payslips/, staff/payslips/<id>/ | own approved or paid payslips |
+
+Roles: **hr** (and admin) use `staff/hr/people/`, `hr/people/<id>/`, `hr/attendance/?month=YYYY-MM`, `hr/payroll/?month=` (POST creates drafts), `hr/payslips/<id>/` (PATCH edit draft, POST `{action: approve|pay, reference}`), `hr/jobs/`, `hr/applications/`. Nobody can approve, pay or edit their own payslip.
+
+**support** (and admin): `staff/tickets/`, `staff/disputes/` (POST `{id, resolution}`).
+
+**admin**: `staff/overview/`, `users/` (+ `users/invite/`, `users/<id>/` PATCH `{role, active}`, `users/<id>/reset/`), `audit/`, `errors/`, `health/`, `system/`, `payments/` (POST `{user, reference}` or `{user, mode: "b2c"}`), `firms/`, `dispatch/` (POST `{action: auto|assign|replan}`), `models/`.
+
+**analyst** (and admin): `staff/analytics/`, `warehouse/?rows=&cols=&measure=` (POST runs ETL), `mining/?k=`, `model-eval/`, `surveys/`.
+
+**developer / maintenance**: `staff/errors/` (developer), `staff/health/`.
+
+Every change is written to the audit log with "(app)" in the detail.

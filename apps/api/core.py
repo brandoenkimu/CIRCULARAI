@@ -45,26 +45,29 @@ def throttle(name, who, n, seconds):
         return False
 
 
-def _bearer(request):
+def _bearer(request, staff=False):
+    """staff=False: members only. staff=True: staff only. staff='any': either.
+    Keeping the two apart means a stolen member token can never reach staff data, and the reverse.
+    """
     h = request.META.get('HTTP_AUTHORIZATION', '')
     if not h.lower().startswith('bearer '):
         return None
     t = ApiToken.objects.select_related('user').filter(key_hash=hash_key(h[7:].strip())).first()
     if not t or t.expires < timezone.now() or not t.user.is_active:
         return None
-    if (
-        t.user.role in STAFF_ROLES
-    ):  # staff use the website, even if a token was issued before promotion
-        return None
+    is_staff = t.user.role in STAFF_ROLES
+    if staff != 'any' and is_staff != bool(staff):
+        return None  # also covers a member promoted to staff (or the reverse) after the token was issued
     if not t.last_used or (timezone.now() - t.last_used).total_seconds() > 300:
         ApiToken.objects.filter(pk=t.pk).update(last_used=timezone.now())
     return t
 
 
-def endpoint(*methods, auth=True, roles=None, rate=None):
+def endpoint(*methods, auth=True, roles=None, rate=None, staff=False):
     """Mark a view as an API endpoint.
     methods  allowed HTTP methods        auth   require a valid bearer token
     roles    allowed user roles          rate   (name, calls, seconds) limit per user (or per IP when signed out)
+    staff    False members only, True staff only, 'any' both
     """
 
     def deco(fn):
@@ -74,7 +77,7 @@ def endpoint(*methods, auth=True, roles=None, rate=None):
             if request.method not in methods:
                 return err('Method not allowed.', 405)
             if auth:
-                t = _bearer(request)
+                t = _bearer(request, staff)
                 if not t:
                     return err('Please sign in again.', 401, code='auth')
                 request.user, request.token = t.user, t

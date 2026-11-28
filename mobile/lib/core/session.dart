@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'config.dart';
 import 'push.dart';
+import 'theme.dart';
 
 /// Who is signed in, where the server is and which theme is chosen.
 /// The token lives in the phone's secure storage (Keychain / Keystore), never in plain preferences.
@@ -16,7 +17,8 @@ class Session extends ChangeNotifier {
   String baseUrl = Config.defaultBase;
   String? token;
   Map<String, dynamic>? user;
-  ThemeMode themeMode = ThemeMode.dark;
+  String skinId = 'navy';
+  String accentId = 'teal';
   bool ready = false;
 
   /// Unread counts shown on the bottom bar badges.
@@ -26,6 +28,11 @@ class Session extends ChangeNotifier {
   bool get signedIn => token != null && user != null;
   String get role => (user?['role'] as String?) ?? '';
   String get name => (user?['name'] as String?) ?? '';
+  static const staffRoles = {'support', 'developer', 'maintenance', 'analyst', 'hr', 'admin'};
+  bool get isStaff => staffRoles.contains(role);
+
+  /// Screens this staff member may open (sent by the server after sign-in).
+  List<String> tools = [];
   bool get isCollector => role == 'collector';
   bool get isGenerator => role == 'generator';
   bool get isBuyer => role == 'buyer' || role == 'manufacturer';
@@ -44,7 +51,8 @@ class Session extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       baseUrl = prefs.getString('base') ?? Config.defaultBase;
       final t = prefs.getString('theme');
-      themeMode = t == 'light' ? ThemeMode.light : ThemeMode.dark;
+      skinId = prefs.getString('skin') ?? (t == 'light' ? 'white' : 'navy');
+      accentId = prefs.getString('accent') ?? 'teal';
       token = await _store.read(key: 'token');
     } catch (_) {
       token = null;
@@ -76,10 +84,15 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setTheme(ThemeMode m) async {
-    themeMode = m;
+  Skin get skin => skinById(skinId);
+  Accent get accent => accentById(accentId);
+
+  Future<void> setLook({String? skin, String? accent}) async {
+    if (skin != null) skinId = skin;
+    if (accent != null) accentId = accent;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('theme', m == ThemeMode.light ? 'light' : 'dark');
+    await prefs.setString('skin', skinId);
+    await prefs.setString('accent', accentId);
     notifyListeners();
   }
 
@@ -97,6 +110,24 @@ class Session extends ChangeNotifier {
       'password': password,
       'device': 'CircularAI app',
     });
+    await _accept(r);
+  }
+
+  /// Step 1 of staff sign-in: password. The server emails a 6-digit code and returns a challenge id.
+  Future<Map<String, dynamic>> staffStart(String email, String password) =>
+      api.post('staff/auth/login/', body: {'ident': email, 'password': password});
+
+  Future<Map<String, dynamic>> staffResend(String challenge) =>
+      api.post('staff/auth/resend/', body: {'challenge': challenge});
+
+  /// Step 2: the emailed code. On success the staff token (valid 12 hours) is stored.
+  Future<void> staffFinish(String challenge, String code) async {
+    final r = await api.post('staff/auth/verify/', body: {
+      'challenge': challenge,
+      'code': code,
+      'device': 'CircularAI staff app',
+    });
+    tools = ((r['tools'] as List?) ?? const []).map((e) => e.toString()).toList();
     await _accept(r);
   }
 
@@ -138,6 +169,7 @@ class Session extends ChangeNotifier {
   Future<void> expire() async {
     token = null;
     user = null;
+    tools = [];
     unreadMessages = 0;
     unreadNotifications = 0;
     await _store.delete(key: 'token');

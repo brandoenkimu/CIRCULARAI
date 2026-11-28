@@ -47,7 +47,8 @@ For the current window only: `$env:Path += ";C:\flutter\bin"`.
    ```powershell
    flutter config --android-sdk "C:\Users\<you>\AppData\Local\Android\Sdk"
    ```
-5. Run `flutter doctor`. The Android line must be green. The **Visual Studio** warning only affects Windows desktop apps and can be ignored.
+5. Also install the **NDK**: on the same SDK Tools tab tick **Show Package Details**, expand **NDK (Side by side)** and tick **28.2.13676358** (or the version the build asks for), plus **CMake** if listed. Apply. Flutter's automatic NDK download fails with the new Android CLI (`Package ndk not found`), so install it by hand.
+6. Run `flutter doctor`. The Android line must be green. The **Visual Studio** warning only affects Windows desktop apps and can be ignored.
 
 ### 2.3 Java
 Check with `java -version`. If it is missing or newer than 21, point Flutter at Android Studio's JDK:
@@ -64,7 +65,7 @@ If you see `UnknownHostException` or `getaddrinfo failed`, your DNS or network b
 * turn off VPN or proxy, or try a phone hotspot.
 
 ### 2.5 Emulator
-Android Studio -> **Device Manager -> Create device**: choose **Pixel 8** (or Pixel 7; Pixel 6a on a low-RAM PC), a system image with **API 34 or 35** (Google APIs or Google Play, x86_64). Avoid Pixel Fold, Tablet, Wear and TV.
+Android Studio -> **Device Manager -> Create device**: choose **Pixel 8** (or Pixel 7; Pixel 6a on a low-RAM PC), a system image with **API 34 or 35** (Google APIs or Google Play, x86_64). Avoid Pixel Fold, Tablet, Wear and TV. A very new image (for example API 37) works but is the first suspect if you get odd SDK errors; API 34 or 35 is the safe choice.
 If the emulator will not start, enable virtualization (Intel VT-x / AMD-V) in the BIOS and the Windows feature **Windows Hypervisor Platform**.
 
 ---
@@ -92,15 +93,19 @@ dart run flutter_launcher_icons      # app icon from assets/icon.png
 * `flutter create .` keeps the `lib/` and `pubspec.yaml` already here.
 * The **package name** it creates is `<org>.circularai_app`. Without `--org` it is `com.example.circularai_app`. Use exactly the same name when you add the Android app in Firebase.
 * The code was written without a Flutter compiler, so expect a few small type or lint errors the first time. Paste the `flutter analyze` output to get them fixed.
+* `flutter analyze` may list about 40 **info** notices: `package:flutter/material.dart` deprecated, `withOpacity` deprecated, `value` deprecated on dropdowns. They are only hints; the app builds and runs. Only errors block a build.
+* Geolocator is pinned to `^12.0.0`, which uses `desiredAccuracy:` (the newer `locationSettings:` option does not exist in that version).
 
 ---
 
 ## 4. Start the server
 
-### Live site (Vercel)
-Use `--dart-define=API_BASE=https://your-app.vercel.app` when running (section 5). Check that the home page of the site opens in a browser first.
+### Live site (Vercel): no local server needed
+Use `--dart-define=API_BASE=https://your-app.vercel.app` when running (section 5). **You do not have to start Django on your computer.** Check that the home page of the site opens in a browser first.
 
-### Local server
+The live site needs: the Supabase variables (photos), the `DB_*` variables, migrations applied (`python manage.py migrate` with your `.env` pointing at Supabase) and a registered, active model (`python manage.py import_model ml_models/v9 --activate`, with the model folder committed and pushed). See `../circularai/docs/VERCEL.md`.
+
+### Local server (only if you want to test without Vercel)
 In `circularai/.env` allow the emulator and your computer's address (find it with `ipconfig`):
 
 ```
@@ -125,12 +130,38 @@ flutter run --dart-define=API_BASE=http://192.168.1.50:8000        # real phone 
 flutter run --dart-define=API_BASE=https://your-app.vercel.app     # live site
 ```
 
-Pick the Android device when asked (not Windows, Chrome or Edge). You can also change the server inside the app: sign-in screen -> **Server**, or More -> Settings.
+Pick the Android device when asked (not Windows, Chrome or Edge), or name it: `flutter run -d emulator-5554 --dart-define=API_BASE=...` (`flutter devices` lists the id).
+
+The first build downloads Gradle, the Android libraries and the NDK and can take 10 to 20 minutes. Later builds take a minute or two.
+
+For a detailed log, add `-v` and keep a copy:
+
+```powershell
+flutter run -v -d emulator-5554 --dart-define=API_BASE=https://your-app.vercel.app 2>&1 | Tee-Object -FilePath run-log.txt
+```
+
+The cause of a failure is usually after the lines `FAILURE`, `What went wrong` or `Error`. While the app runs: `r` hot reload, `R` restart, `q` quit. You can also change the server inside the app: sign-in screen -> **Server**, or More -> Settings.
 
 Demo accounts (after `python manage.py seed_demo`, password `demo1234`):
 `amina@circularai.app` (generator), `kevin@circularai.app` (collector), `greenloop@circularai.app` (buyer).
 
 ---
+
+## 5b. Look and feel, icon and staff sign-in
+
+**Themes.** More -> Appearance (also in Settings): 7 backgrounds (Navy, Midnight, Emerald, Purple, Crimson, Carbon, White) and 8 accent colours, the same set as the website. The choice is saved on the phone.
+
+**App icon.** The icon is `assets/icon.png` (with `assets/icon_fg.png` for Android's adaptive icon). After `flutter pub get` run once:
+
+```powershell
+dart run flutter_launcher_icons
+```
+
+then rebuild (`flutter run`). Uninstall the old app from the emulator first if the icon does not change.
+
+**Photos.** The welcome carousel and home banners use `assets/photos/` (the same waste photos as the website).
+
+**Staff sign-in.** Landing screen -> Staff (or Sign in -> Staff sign in). Enter work email and password, then the 6-digit code that is emailed. The email must work on the server (Gmail SMTP variables in Vercel). In developer mode (`SHOW_DEMO_LOGINS=True`) the code is shown on screen. A staff session lasts 12 hours. What a staff member sees depends on their role: admin (everything), HR (people, attendance, payroll, jobs, applications), support (tickets, disputes), analyst (analytics, warehouse, mining, model evaluation, surveys), developer and maintenance (errors, health). Every staff screen needs the matching backend update (`apps/api/views_staff.py`), so deploy the backend first.
 
 ## 6. Firebase push notifications (optional but recommended)
 
@@ -214,6 +245,10 @@ For release use an **https** server. In `android/app/src/main/AndroidManifest.xm
 | `Building with plugins requires symlink support` | Turn on Windows Developer Mode. |
 | `UnknownHostException` / `getaddrinfo failed` | DNS or network problem (2.4). |
 | `keytool` / `java` not recognised | Use the full path under `Android Studio\jbr\bin`, or add it to PATH (2.3). |
+| `Android sdkmanager did not install NDK ...` / `Package ndk not found` | Install the NDK by hand: SDK Manager > SDK Tools > Show Package Details > NDK (Side by side) (2.2). |
+| `The named parameter 'locationSettings' isn't defined` | Use `desiredAccuracy:` with Geolocator 12 (already done in this project). |
+| Photo scan fails with `Read-only file system` on the live site | Set `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` and `SUPABASE_BUCKET` in Vercel and redeploy (section 7). |
+| `No trained model is active` on the live site | Run `python manage.py import_model ml_models/v9 --activate` against the live database and push the model folder. |
 | Build fails on a new JDK | Use JDK 17 or 21 (2.3). |
 | Slow builds or locked files | Move the project out of OneDrive (section 1). |
 | App cannot reach the server | Check `API_BASE`, that the site opens in a browser, and `DJANGO_ALLOWED_HOSTS` for a local server. |

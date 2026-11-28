@@ -1,5 +1,11 @@
 from django.urls import path
-from . import views_account as a, views_extra as x, views_market as m, views_ops as o
+from . import (
+    views_account as a,
+    views_extra as x,
+    views_market as m,
+    views_ops as o,
+    views_staff as s,
+)
 
 urlpatterns = [
     path('meta/', a.meta),
@@ -67,4 +73,39 @@ urlpatterns = [
     path('certificate/', x.certificate),
     path('survey/', x.survey),
     path('help/', x.help_faq),
+    # ---- staff (emailed-code sign-in, then role-checked tools)
+    path('staff/auth/login/', s.login),
+    path('staff/auth/verify/', s.verify),
+    path('staff/auth/resend/', s.resend),
+    path('staff/portal/', s.portal),
+    path('staff/clock/', s.clock),
+    path('staff/payslips/', s.payslips),
+    path('staff/payslips/<int:pk>/', s.payslip),
+    path('staff/hr/people/', s.hr_people),
+    path('staff/hr/people/<int:pk>/', s.hr_person),
+    path('staff/hr/attendance/', s.hr_attendance),
+    path('staff/hr/payroll/', s.hr_payroll),
+    path('staff/hr/payslips/<int:pk>/', s.hr_payslip),
+    path('staff/hr/jobs/', s.hr_jobs),
+    path('staff/hr/applications/', s.hr_applications),
+    path('staff/tickets/', s.tickets),
+    path('staff/disputes/', s.disputes),
+    path('staff/overview/', s.overview),
+    path('staff/users/', s.users),
+    path('staff/users/invite/', s.user_invite),
+    path('staff/users/<int:pk>/', s.user_update),
+    path('staff/users/<int:pk>/reset/', s.user_reset),
+    path('staff/audit/', s.audit_log),
+    path('staff/errors/', s.errors),
+    path('staff/health/', s.health),
+    path('staff/system/', s.system),
+    path('staff/payments/', s.payments),
+    path('staff/firms/', s.firms),
+    path('staff/dispatch/', s.dispatch_board),
+    path('staff/models/', s.models),
+    path('staff/model-eval/', s.model_eval),
+    path('staff/analytics/', s.analytics_view),
+    path('staff/warehouse/', s.warehouse),
+    path('staff/mining/', s.mining),
+    path('staff/surveys/', s.surveys),
 ]

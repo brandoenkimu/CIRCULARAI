@@ -4,7 +4,7 @@ import '../core/format.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
-import 'home.dart';
+import '../widgets/profile_header.dart';
 import 'market.dart';
 import 'more.dart';
 import 'pickups.dart';
@@ -20,7 +20,6 @@ class DashboardTab extends StatelessWidget {
     final s = Session.of(context);
     final first = s.name.split(' ').first;
     return Column(children: [
-      TabHeader('Hello, $first', subtitle: roleLabel(s.role)),
       Expanded(
         child: Loader(
           load: () => s.api.get('dashboard/'),
@@ -52,7 +51,22 @@ class DashboardTab extends StatelessWidget {
                 StatTile(icon: Icons.chat_bubble_outline, value: '${d['unread_messages'] ?? 0}', label: 'Unread messages', onTap: () => onGo(3)),
               ]);
             }
-            return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+            final photo = s.isCollector
+                ? 'assets/photos/metal_8.jpg'
+                : (s.isGenerator ? 'assets/photos/plastic_14.jpg' : (s.role == 'manufacturer' ? 'assets/photos/glass_5.jpg' : 'assets/photos/paper_11.jpg'));
+            return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
+              FadeSlide(
+                child: PhotoBanner(
+                  asset: photo,
+                  title: 'Hello, $first',
+                  subtitle: '${roleLabel(s.role)} · ${s.user?['area'] ?? ''}',
+                  footer: Wrap(spacing: 8, children: [
+                    HeaderBadge(Icons.account_balance_wallet_outlined, kes((wallet['owed'] ?? 0) as num)),
+                    HeaderBadge(Icons.center_focus_strong_outlined, '${d['scans'] ?? 0} scans'),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 14),
               if (!(s.user?['email_verified'] as bool? ?? true)) const _VerifyBanner(),
               GridView.count(
                 crossAxisCount: 2,
@@ -61,7 +75,7 @@ class DashboardTab extends StatelessWidget {
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
                 childAspectRatio: 1.35,
-                children: tiles,
+                children: [for (var i = 0; i < tiles.length; i++) FadeSlide(index: i, child: tiles[i])],
               ),
               const Section('Quick actions'),
               _Quick(icon: Icons.storefront_outlined, title: 'Marketplace', text: 'Browse recovered material for sale',

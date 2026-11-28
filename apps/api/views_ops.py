@@ -189,7 +189,7 @@ def _conv(request, cid):
     return c
 
 
-@endpoint('GET')
+@endpoint('GET', staff='any')
 def conversations(request):
     me = request.user
     rel = relations(me)
@@ -226,7 +226,7 @@ def conversations(request):
     return JsonResponse({'items': items, 'people': people, 'reactions': REACTIONS})
 
 
-@endpoint('POST', rate=('chat-start', 30, 60))
+@endpoint('POST', rate=('chat-start', 30, 60), staff='any')
 def chat_start(request, uid):
     other = get_object_or_404(U, pk=uid)
     if not can_chat(request.user, other):
@@ -235,7 +235,7 @@ def chat_start(request, uid):
     return JsonResponse({'id': get_conversation(request.user, other).pk})
 
 
-@endpoint('GET', rate=('chat-poll', 90, 60))
+@endpoint('GET', rate=('chat-poll', 90, 60), staff='any')
 def chat_messages(request, cid):
     """First call: latest messages. Then pass ?after=<last id> every few seconds for new ones and state changes."""
     conv = _conv(request, cid)
@@ -268,7 +268,7 @@ def chat_messages(request, cid):
     )
 
 
-@endpoint('POST', rate=('chat-send', 40, 60))
+@endpoint('POST', rate=('chat-send', 40, 60), staff='any')
 def chat_send(request, cid):
     conv = _conv(request, cid)
     me = request.user
@@ -288,14 +288,14 @@ def chat_send(request, cid):
     return JsonResponse(message_json(m, me.pk), status=201)
 
 
-@endpoint('POST', rate=('chat-typing', 60, 60))
+@endpoint('POST', rate=('chat-typing', 60, 60), staff='any')
 def chat_typing(request, cid):
     conv = _conv(request, cid)
     cache.set(f'typing:{conv.pk}:{request.user.pk}', 1, 4)
     return JsonResponse({'ok': True})
 
 
-@endpoint('POST')
+@endpoint('POST', staff='any')
 def chat_delete(request, pk):
     m = get_object_or_404(Message, pk=pk, sender=request.user)
     m.deleted, m.body, m.reactions = True, '', {}
@@ -304,7 +304,7 @@ def chat_delete(request, pk):
     return JsonResponse({'ok': True})
 
 
-@endpoint('POST')
+@endpoint('POST', staff='any')
 def chat_react(request, pk):
     m = get_object_or_404(Message, pk=pk)
     if not m.conversation.has(request.user) or m.deleted:

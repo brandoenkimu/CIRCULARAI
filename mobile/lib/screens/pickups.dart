@@ -233,7 +233,7 @@ class _DeliveryCard extends StatelessWidget {
           Expanded(
             child: Text('${x['qty']} x ${x['product']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           ),
-          Text(kes(x['fee'] as num), style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.teal)),
+          Text(kes(x['fee'] as num), style:  TextStyle(fontWeight: FontWeight.w800, color: Brand.teal)),
         ]),
         const SizedBox(height: 4),
         Text('From ${x['firm']} (${x['firm_area']}) · ${x['dist_km']} km away', style: TextStyle(color: muted, fontSize: 13)),
@@ -401,7 +401,7 @@ class _RouteTabState extends State<RouteTab> {
                       ),
                       IconButton(
                         tooltip: 'Open in maps',
-                        icon: const Icon(Icons.directions, color: Brand.blue),
+                        icon:  Icon(Icons.directions, color: Brand.blue),
                         onPressed: () => _maps((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()),
                       ),
                     ]),

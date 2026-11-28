@@ -24,7 +24,7 @@ MEMBERS = ('generator', 'collector', 'buyer', 'manufacturer')
 
 
 # --------------------------------------------------------------------- push devices
-@endpoint('POST', rate=('device', 20, 3600))
+@endpoint('POST', rate=('device', 20, 3600), staff='any')
 def device(request):
     """Register (or with {"remove": true} forget) this phone's Firebase token."""
     d = data(request)

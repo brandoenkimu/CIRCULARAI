@@ -303,7 +303,7 @@ class ListingCard extends StatelessWidget {
             const SizedBox(height: 10),
             Row(children: [
               Text(kes(l['value'] as num),
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Brand.teal)),
+                  style:  TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Brand.teal)),
               const Spacer(),
               Text('${kg(l['recoverable_kg'] as num)} recoverable', style: TextStyle(color: muted, fontSize: 13)),
             ]),
@@ -637,7 +637,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
                         Row(children: [
                           const Text('Cleanliness', style: TextStyle(fontWeight: FontWeight.w700)),
                           const Spacer(),
-                          Text(percent(_quality), style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.teal)),
+                          Text(percent(_quality), style:  TextStyle(fontWeight: FontWeight.w800, color: Brand.teal)),
                         ]),
                         Slider(value: _quality, min: 0.3, max: 1, divisions: 14, onChanged: (v) => setState(() => _quality = v)),
                       ]),

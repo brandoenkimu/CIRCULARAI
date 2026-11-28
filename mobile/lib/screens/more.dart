@@ -4,7 +4,9 @@ import '../core/api.dart';
 import '../core/format.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
+import '../widgets/appearance.dart';
 import '../widgets/common.dart';
+import '../widgets/profile_header.dart';
 import 'auth.dart';
 import 'chat.dart';
 import 'extras.dart';
@@ -23,31 +25,28 @@ class MoreTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = Session.of(context);
-    final muted = mutedOf(context);
     return Column(children: [
-      const TabHeader('More'),
+      const TabHeader('Profile'),
       Expanded(
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
-          Panel(
+          GestureDetector(
             onTap: () => _push(context, const ProfileScreen()),
-            child: Row(children: [
-              Avatar(s.name, size: 54),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(s.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                  Text('${roleLabel(s.role)} · ${s.user?['area'] ?? ''}', style: TextStyle(color: muted)),
-                ]),
-              ),
-              Icon(Icons.chevron_right, color: muted),
-            ]),
+            child: ProfileHeader(
+              badges: [
+                HeaderBadge(Icons.place_outlined, '${s.user?['area'] ?? 'Kenya'}'),
+                HeaderBadge(s.user?['email_verified'] == true ? Icons.verified : Icons.mail_outline,
+                    s.user?['email_verified'] == true ? 'Email confirmed' : 'Confirm email'),
+              ],
+              trailing: Icon(Icons.edit_outlined, color: Brand.onAccent),
+            ),
           ),
-          const SizedBox(height: 14),
+          const Section('My activity'),
           _Item(Icons.account_balance_wallet_outlined, 'Wallet', 'Earnings, payouts and fees', () => _push(context, const WalletScreen())),
           _Item(Icons.notifications_none, 'Notifications', 'Orders, pickups and messages', () async {
             await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
             if (context.mounted) Session.of(context).refreshCounts();
           }, badge: s.unreadNotifications),
+          const Section('Explore'),
           _Item(Icons.storefront_outlined, 'Marketplace', 'Browse recovered material', () => _push(context, const MarketScreen())),
           _Item(Icons.shopping_bag_outlined, 'Shop', 'Products from verified firms', () => _push(context, const ShopScreen())),
           if (s.isGenerator) _Item(Icons.local_shipping_outlined, 'My pickups', 'Track your collections', () => _push(context, const PickupsScreen())),
@@ -56,9 +55,21 @@ class MoreTab extends StatelessWidget {
           _Item(Icons.factory_outlined, 'Firms', 'Verified manufacturers near you', () => _push(context, const FirmsScreen())),
           if (s.role == 'manufacturer') _Item(Icons.business_outlined, 'My firm', 'Products, range and incoming orders', () => _push(context, const MyFirmScreen())),
           _Item(Icons.eco_outlined, 'My impact', 'Waste diverted and your certificate', () => _push(context, const ImpactScreen())),
+          const Section('Help'),
           _Item(Icons.help_outline, 'Help centre', 'Answers to common questions', () => _push(context, const HelpScreen())),
           _Item(Icons.rate_review_outlined, 'Usability survey', 'Tell us how the app feels', () => _push(context, const SurveyScreen())),
           _Item(Icons.support_agent, 'Help and support', 'Open a ticket and chat with us', () => _push(context, const SupportScreen())),
+          const Section('Preferences'),
+          _Item(Icons.palette_outlined, 'Appearance', 'Background and accent colour', () {
+            showModalBottomSheet<void>(
+              context: context,
+              showDragHandle: true,
+              isScrollControlled: true,
+              builder: (_) => const SafeArea(
+                child: Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 24), child: AppearancePicker()),
+              ),
+            );
+          }),
           _Item(Icons.settings_outlined, 'Settings', 'Theme, server, password, privacy', () => _push(context, const SettingsScreen())),
           const SizedBox(height: 10),
           OutlinedButton.icon(
@@ -321,7 +332,7 @@ class ShopScreen extends StatelessWidget {
                         Text((p['firm'] as Map<String, dynamic>)['name'] as String,
                             maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: mutedOf(context), fontSize: 12)),
                         const SizedBox(height: 4),
-                        Text(kes(p['price'] as num), style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.teal)),
+                        Text(kes(p['price'] as num), style:  TextStyle(fontWeight: FontWeight.w800, color: Brand.teal)),
                       ]),
                     ),
                   ]),
@@ -396,7 +407,7 @@ class _ProductScreenState extends State<ProductScreen> {
           const SizedBox(height: 8),
           if ((p['about'] as String).isNotEmpty) Text(p['about'] as String),
           const SizedBox(height: 14),
-          Text(kes(p['price'] as num), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Brand.teal)),
+          Text(kes(p['price'] as num), style:  TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Brand.teal)),
           Text('$stock in stock', style: TextStyle(color: mutedOf(context))),
           const SizedBox(height: 14),
           if (stock > 0)
@@ -578,14 +589,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       appBar: AppBar(title: const Text('Profile')),
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.all(16), children: [
-          Center(child: Avatar(u['name'] as String? ?? '', size: 78)),
-          const SizedBox(height: 8),
-          Center(child: Text(u['email'] as String? ?? '', style: TextStyle(color: mutedOf(context)))),
-          const SizedBox(height: 6),
-          Center(
-            child: Pill(u['email_verified'] == true ? 'Email confirmed' : 'Email not confirmed',
-                color: u['email_verified'] == true ? Brand.ok : Brand.warn),
-          ),
+          ProfileHeader(badges: [
+            HeaderBadge(u['email_verified'] == true ? Icons.verified : Icons.mail_outline,
+                u['email_verified'] == true ? 'Email confirmed' : 'Email not confirmed'),
+          ]),
           const SizedBox(height: 20),
           TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Full name')),
           const SizedBox(height: 12),
@@ -677,16 +684,7 @@ class SettingsScreen extends StatelessWidget {
         child: ListView(padding: const EdgeInsets.all(16), children: [
           Panel(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Appearance', style: TextStyle(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 10),
-              SegmentedButton<ThemeMode>(
-                segments: const [
-                  ButtonSegment(value: ThemeMode.dark, label: Text('Dark'), icon: Icon(Icons.dark_mode_outlined)),
-                  ButtonSegment(value: ThemeMode.light, label: Text('Light'), icon: Icon(Icons.light_mode_outlined)),
-                ],
-                selected: {s.themeMode},
-                onSelectionChanged: (v) => s.setTheme(v.first),
-              ),
+              const AppearancePicker(),
             ]),
           ),
           const SizedBox(height: 12),

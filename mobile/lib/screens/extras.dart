@@ -153,7 +153,7 @@ class ReceiptScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   const Text('Payment received', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 4),
-                  Text(kes(r['amount'] as num), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: Brand.teal)),
+                  Text(kes(r['amount'] as num), style:  TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: Brand.teal)),
                   const Divider(height: 28),
                   KeyValue('For', r['what'] as String),
                   KeyValue('M-Pesa code', r['mpesa_code'] as String),

@@ -92,7 +92,7 @@ class _ScanTabState extends State<ScanTab> {
               aspectRatio: 4 / 3,
               child: _photo == null
                   ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      const Icon(Icons.center_focus_strong_outlined, size: 54, color: Brand.teal),
+                       Icon(Icons.center_focus_strong_outlined, size: 54, color: Brand.teal),
                       const SizedBox(height: 10),
                       Text('Take or choose a photo', style: TextStyle(color: muted)),
                     ])
@@ -129,7 +129,7 @@ class _ScanTabState extends State<ScanTab> {
               Row(children: [
                 const Text('Weight', style: TextStyle(fontWeight: FontWeight.w700)),
                 const Spacer(),
-                Text(kg(_kg), style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.teal)),
+                Text(kg(_kg), style:  TextStyle(fontWeight: FontWeight.w800, color: Brand.teal)),
               ]),
               Slider(
                 value: _kg,
@@ -141,7 +141,7 @@ class _ScanTabState extends State<ScanTab> {
               Row(children: [
                 const Text('Cleanliness', style: TextStyle(fontWeight: FontWeight.w700)),
                 const Spacer(),
-                Text(percent(_quality), style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.teal)),
+                Text(percent(_quality), style:  TextStyle(fontWeight: FontWeight.w800, color: Brand.teal)),
               ]),
               Slider(
                 value: _quality,

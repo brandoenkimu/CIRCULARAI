@@ -332,9 +332,10 @@ class OpsApiTests(ApiBase):
 
 
 class StaffTokenTests(ApiBase):
-    def test_staff_token_is_refused_everywhere(self):
+    def test_staff_token_is_refused_on_member_endpoints(self):
         key = ApiToken.issue(self.adm)
-        self.assertEqual(self.call(key, 'get', 'me/').status_code, 401)
+        for path in ('orders/', 'wallet/', 'listings/mine/', 'dashboard/', 'pickups/'):
+            self.assertEqual(self.call(key, 'get', path).status_code, 401, path)
 
 
 class ExtraApiTests(ApiBase):
@@ -531,9 +532,10 @@ class StorageAndPushTests(ApiBase):
                 'project_id': 'demo',
             }
         )
-        with override_settings(FCM_SERVICE_ACCOUNT=acc), mock.patch(
-            'apps.api.fcm.requests.post'
-        ) as post:
+        with (
+            override_settings(FCM_SERVICE_ACCOUNT=acc),
+            mock.patch('apps.api.fcm.requests.post') as post,
+        ):
             post.return_value.status_code = 200
             post.return_value.json.return_value = {'access_token': 'tok'}
             self.assertEqual(fcm.send(self.gen, 'Hi', 'there', '/orders/'), 1)
@@ -541,9 +543,10 @@ class StorageAndPushTests(ApiBase):
             self.assertIn('/projects/demo/messages:send', sent.args[0])
             self.assertEqual(sent.kwargs['json']['message']['data']['url'], '/orders/')
         # a dead token is removed
-        with override_settings(FCM_SERVICE_ACCOUNT=acc), mock.patch(
-            'apps.api.fcm.requests.post'
-        ) as post:
+        with (
+            override_settings(FCM_SERVICE_ACCOUNT=acc),
+            mock.patch('apps.api.fcm.requests.post') as post,
+        ):
             post.return_value.status_code = 404
             post.return_value.text = 'UNREGISTERED'
             post.return_value.json.return_value = {'access_token': 'tok2'}
@@ -552,3 +555,217 @@ class StorageAndPushTests(ApiBase):
             cache.clear()
             fcm.send(self.gen, 'Hi')
         self.assertEqual(DeviceToken.objects.count(), 0)
+
+
+class StaffApiTests(ApiBase):
+    def _signin(self, user, pw='demo1234'):
+        """Password step, then read the code from the email, then verify. Returns the staff token."""
+        from django.core import mail
+
+        mail.outbox.clear()
+        r = Client().post(
+            API + 'staff/auth/login/',
+            {'ident': user.email, 'password': pw},
+            content_type='application/json',
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        challenge = r.json()['challenge']
+        code = mail.outbox[-1].body.split('code is ')[1][:6]
+        r = Client().post(
+            API + 'staff/auth/verify/',
+            {'challenge': challenge, 'code': code},
+            content_type='application/json',
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        return r.json()['token']
+
+    def test_signin_needs_the_emailed_code(self):
+        t = self._signin(self.adm)
+        self.assertEqual(self.call(t, 'get', 'staff/portal/').status_code, 200)
+
+    def test_wrong_code_is_refused_and_runs_out(self):
+        r = Client().post(
+            API + 'staff/auth/login/',
+            {'ident': self.adm.email, 'password': 'demo1234'},
+            content_type='application/json',
+        )
+        c = r.json()['challenge']
+        for i in range(3):
+            r = Client().post(
+                API + 'staff/auth/verify/',
+                {'challenge': c, 'code': '000000'},
+                content_type='application/json',
+            )
+            self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.json().get('code'), 'expired')
+        self.assertEqual(ApiToken.objects.count(), 0)
+
+    def test_member_and_wrong_password_get_the_same_answer(self):
+        a = Client().post(
+            API + 'staff/auth/login/',
+            {'ident': self.gen.email, 'password': 'demo1234'},
+            content_type='application/json',
+        )
+        b = Client().post(
+            API + 'staff/auth/login/',
+            {'ident': self.adm.email, 'password': 'nope'},
+            content_type='application/json',
+        )
+        self.assertEqual(a.status_code, 401)
+        self.assertEqual(a.json(), b.json())
+
+    def test_staff_token_expires_in_hours_and_member_token_is_refused(self):
+        t = self._signin(self.sup)
+        tok = ApiToken.objects.get(user=self.sup)
+        hours = (tok.expires - tok.created).total_seconds() / 3600
+        self.assertLess(hours, 13)
+        member = self.token(self.gen)
+        for path in ('staff/portal/', 'staff/overview/', 'staff/hr/people/'):
+            self.assertEqual(self.call(member, 'get', path).status_code, 401, path)
+
+    def test_roles_are_enforced(self):
+        sup = self._signin(self.sup)
+        self.assertEqual(self.call(sup, 'get', 'staff/overview/').status_code, 403)
+        self.assertEqual(self.call(sup, 'get', 'staff/hr/people/').status_code, 403)
+        self.assertEqual(self.call(sup, 'get', 'staff/payments/').status_code, 403)
+        self.assertEqual(self.call(sup, 'get', 'staff/tickets/').status_code, 200)
+        self.assertEqual(self.call(sup, 'get', 'staff/disputes/').status_code, 200)
+
+    def test_clock_in_and_out_once_a_day(self):
+        t = self._signin(self.sup)
+        a = self.call(t, 'post', 'staff/clock/').json()
+        self.assertIsNone(a['today']['clock_out'])
+        b = self.call(t, 'post', 'staff/clock/').json()
+        self.assertIsNotNone(b['today']['clock_out'])
+        c = self.call(t, 'post', 'staff/clock/').json()
+        self.assertIn('already', c['message'])
+        self.assertEqual(
+            self.call(t, 'get', 'staff/portal/').json()['today']['day'], a['today']['day']
+        )
+
+    def test_payroll_flow_and_separation_of_duties(self):
+        from apps.staff.models import Payslip
+
+        t = self._signin(self.adm)
+        self.call(t, 'get', 'staff/hr/people/')  # makes sure every staff member has a profile
+        self.assertEqual(self.call(t, 'post', 'staff/hr/payroll/', {}).status_code, 200)
+        slip = Payslip.objects.filter(user=self.sup).first()
+        self.assertEqual(slip.status, 'draft')
+        r = self.call(t, 'patch', f'staff/hr/payslips/{slip.pk}/', {'allowances': 500})
+        self.assertEqual(r.json()['payslip']['allowances'], 500)
+        # a draft is not visible to its owner
+        st = self._signin(self.sup)
+        self.assertEqual(self.call(st, 'get', f'staff/payslips/{slip.pk}/').status_code, 404)
+        self.call(t, 'post', f'staff/hr/payslips/{slip.pk}/', {'action': 'approve'})
+        self.assertEqual(self.call(st, 'get', f'staff/payslips/{slip.pk}/').status_code, 200)
+        bad = self.call(
+            t, 'post', f'staff/hr/payslips/{slip.pk}/', {'action': 'pay', 'reference': 'x'}
+        )
+        self.assertEqual(bad.status_code, 400)
+        ok = self.call(
+            t, 'post', f'staff/hr/payslips/{slip.pk}/', {'action': 'pay', 'reference': 'QWE123456'}
+        )
+        self.assertEqual(ok.json()['payslip']['status'], 'paid')
+        # approved/paid slips are locked
+        self.assertEqual(
+            self.call(t, 'patch', f'staff/hr/payslips/{slip.pk}/', {'basic': 1}).status_code, 400
+        )
+
+    def test_admin_cannot_approve_own_payslip(self):
+        from apps.staff.models import Payslip
+
+        t = self._signin(self.adm)
+        self.call(t, 'get', 'staff/hr/people/')
+        self.call(t, 'post', 'staff/hr/payroll/', {})
+        own = Payslip.objects.get(user=self.adm)
+        r = self.call(t, 'post', f'staff/hr/payslips/{own.pk}/', {'action': 'approve'})
+        self.assertEqual(r.status_code, 403)
+
+    def test_admin_users_and_audit(self):
+        t = self._signin(self.adm)
+        users = self.call(t, 'get', 'staff/users/?q=amina').json()['items']
+        self.assertEqual(len(users), 1)
+        r = self.call(t, 'patch', f"staff/users/{self.gen.pk}/", {'active': False})
+        self.assertFalse(r.json()['user']['active'])
+        self.assertFalse(U.objects.get(pk=self.gen.pk).is_active)
+        self.assertEqual(
+            self.call(t, 'patch', f'staff/users/{self.adm.pk}/', {'active': False}).status_code, 403
+        )
+        log = self.call(t, 'get', 'staff/audit/').json()
+        self.assertTrue(log['intact'])
+        self.assertTrue(any(a['action'] == 'admin.suspended' for a in log['items']))
+
+    def test_hr_can_hire_but_not_make_an_admin(self):
+        from apps.staff.models import StaffProfile
+
+        hr = U.objects.create_user(
+            'hr@circularai.app', 'demo1234', name='Hana HR', role='hr', email_verified=True
+        )
+        t = self._signin(hr)
+        r = self.call(
+            t,
+            'post',
+            'staff/hr/people/',
+            {'name': 'New Analyst', 'email': 'new@x.co', 'role': 'admin'},
+        )
+        self.assertEqual(r.status_code, 403)
+        r = self.call(
+            t,
+            'post',
+            'staff/hr/people/',
+            {
+                'name': 'New Analyst',
+                'email': 'new@x.co',
+                'role': 'analyst',
+                'monthly_salary': 50000,
+            },
+        )
+        self.assertEqual(r.status_code, 201)
+        self.assertTrue(StaffProfile.objects.filter(user__email='new@x.co').exists())
+        admin_profile = StaffProfile.objects.get_or_create(user=self.adm)[0]
+        self.assertEqual(
+            self.call(
+                t, 'patch', f'staff/hr/people/{admin_profile.pk}/', {'monthly_salary': 1}
+            ).status_code,
+            403,
+        )
+
+    def test_analyst_tools_and_staff_chat(self):
+        an = U.objects.create_user(
+            'an@circularai.app', 'demo1234', name='Ann Analyst', role='analyst', email_verified=True
+        )
+        t = self._signin(an)
+        for path in (
+            'staff/analytics/',
+            'staff/warehouse/',
+            'staff/mining/',
+            'staff/surveys/',
+            'staff/model-eval/',
+        ):
+            self.assertEqual(self.call(t, 'get', path).status_code, 200, path)
+        self.assertEqual(self.call(t, 'get', 'staff/users/').status_code, 403)
+        self.assertEqual(self.call(t, 'get', 'chat/').status_code, 200)
+
+    def test_changing_role_signs_the_user_out(self):
+        t = self._signin(self.adm)
+        mt = self.token(self.gen)
+        self.call(t, 'patch', f'staff/users/{self.gen.pk}/', {'role': 'buyer'})
+        self.assertEqual(ApiToken.objects.filter(user=self.gen).count(), 0)
+        self.assertEqual(self.call(mt, 'get', 'wallet/').status_code, 401)
+
+    def test_every_admin_endpoint_answers(self):
+        t = self._signin(self.adm)
+        paths = (
+            'staff/overview/ staff/users/ staff/audit/ staff/errors/ staff/health/ staff/system/ '
+            'staff/payments/ staff/firms/ staff/dispatch/ staff/models/ staff/model-eval/ '
+            'staff/analytics/ staff/warehouse/ staff/mining/ staff/surveys/ staff/tickets/ '
+            'staff/disputes/ staff/hr/people/ staff/hr/attendance/ staff/hr/payroll/ '
+            'staff/hr/jobs/ staff/hr/applications/ staff/portal/ staff/payslips/'
+        ).split()
+        for p in paths:
+            r = self.call(t, 'get', p)
+            self.assertEqual(r.status_code, 200, f'{p}: {r.content[:200]}')
+        self.assertEqual(
+            self.call(t, 'post', 'staff/dispatch/', {'action': 'auto'}).status_code, 200
+        )
+        self.assertEqual(self.call(t, 'post', 'staff/warehouse/', {}).status_code, 200)

@@ -80,7 +80,7 @@ class _FirmsScreenState extends State<FirmsScreen> {
                       width: 46,
                       height: 46,
                       decoration: BoxDecoration(color: Brand.teal.withOpacity(0.14), borderRadius: BorderRadius.circular(12)),
-                      child: const Icon(Icons.factory_outlined, color: Brand.teal),
+                      child:  Icon(Icons.factory_outlined, color: Brand.teal),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -151,7 +151,7 @@ class FirmDetailScreen extends StatelessWidget {
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductScreen(product: p))),
                     child: Row(children: [
                       Expanded(child: Text(p['name'] as String, style: const TextStyle(fontWeight: FontWeight.w700))),
-                      Text(kes(p['price'] as num), style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.teal)),
+                      Text(kes(p['price'] as num), style:  TextStyle(fontWeight: FontWeight.w800, color: Brand.teal)),
                     ]),
                   ),
                 ),
@@ -255,7 +255,7 @@ class _MyFirmScreenState extends State<MyFirmScreen> {
                       ),
                       if (p['active'] != true) const Pill('Hidden', color: Brand.warn),
                       const SizedBox(width: 8),
-                      Text(kes(p['price'] as num), style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.teal)),
+                      Text(kes(p['price'] as num), style:  TextStyle(fontWeight: FontWeight.w800, color: Brand.teal)),
                     ]),
                   ),
                 ),

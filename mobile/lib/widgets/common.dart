@@ -6,6 +6,12 @@ import '../core/config.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 
+/// '#rrggbb' for an SVG string.
+String hexOf(Color c) {
+  final v = c.value & 0xFFFFFF;
+  return '#${v.toRadixString(16).padLeft(6, '0')}';
+}
+
 /// The CircularAI mark, drawn from the same SVG as the website.
 class Logo extends StatelessWidget {
   final double size;
@@ -13,9 +19,14 @@ class Logo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final cut = dark ? '#070d1f' : '#f3f6fc';
-    return SvgPicture.string(logoSvg.replaceAll('CUT', cut), width: size, height: size);
+    return SvgPicture.string(
+      logoSvg
+          .replaceAll('CUT', hexOf(Brand.skin.bg))
+          .replaceAll('#17c3b2', hexOf(Brand.teal))
+          .replaceAll('#2fa4e7', hexOf(Brand.blue)),
+      width: size,
+      height: size,
+    );
   }
 }
 
@@ -335,7 +346,7 @@ class NetImage extends StatelessWidget {
         color: Brand.teal.withOpacity(0.10),
         borderRadius: BorderRadius.circular(radius),
       ),
-      child: const Center(child: Icon(Icons.recycling, color: Brand.teal, size: 36)),
+      child:  Center(child: Icon(Icons.recycling, color: Brand.teal, size: 36)),
     );
     if (url == null || url!.isEmpty) return placeholder;
     return ClipRRect(
@@ -380,7 +391,7 @@ class Avatar extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: const BoxDecoration(gradient: Brand.gradient, shape: BoxShape.circle),
+        decoration:  BoxDecoration(gradient: Brand.gradient, shape: BoxShape.circle),
         child: Text(initials,
             style: TextStyle(color: const Color(0xFF03140F), fontWeight: FontWeight.w800, fontSize: size * 0.36)),
       ),
@@ -399,5 +410,67 @@ class Avatar extends StatelessWidget {
           ),
         ),
     ]);
+  }
+}
+
+/// Fades and slides its child in; [index] staggers a list of items.
+class FadeSlide extends StatelessWidget {
+  final Widget child;
+  final int index;
+  const FadeSlide({super.key, required this.child, this.index = 0});
+
+  @override
+  Widget build(BuildContext context) {
+    final step = index > 8 ? 8 : index;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: Duration(milliseconds: 380 + 70 * step),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (context, v, c) => Opacity(
+        opacity: v,
+        child: Transform.translate(offset: Offset(0, 18 * (1 - v)), child: c),
+      ),
+    );
+  }
+}
+
+/// A photo banner with a dark gradient and text on top, used at the top of the home tabs.
+class PhotoBanner extends StatelessWidget {
+  final String asset;
+  final String title;
+  final String subtitle;
+  final Widget? footer;
+  const PhotoBanner({super.key, required this.asset, required this.title, required this.subtitle, this.footer});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(26),
+      child: SizedBox(
+        height: footer == null ? 150 : 178,
+        child: Stack(fit: StackFit.expand, children: [
+          Image.asset(asset, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: Brand.skin.panel2)),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x33050A18), Color(0xEE050A18)],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
+              Text(title, style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 2),
+              Text(subtitle, style: const TextStyle(color: Color(0xFFD5DEF3), fontSize: 14)),
+              if (footer != null) ...[const SizedBox(height: 10), footer!],
+            ]),
+          ),
+        ]),
+      ),
+    );
   }
 }

@@ -4,6 +4,7 @@ import '../core/api.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import 'staff/staff_login.dart';
 
 /// First screen for signed-out users: sign in with email or phone, or create an account.
 class WelcomeScreen extends StatefulWidget {
@@ -37,6 +38,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     });
     try {
       await session.login(_ident.text.trim(), _password.text);
+      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -48,10 +50,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   Widget build(BuildContext context) {
     final muted = mutedOf(context);
     return Scaffold(
+      appBar: Navigator.of(context).canPop() ? AppBar() : null,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Form(
@@ -110,10 +113,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     child: const Text('Create an account'),
                   ),
                   const SizedBox(height: 22),
-                  Text(
-                    'Staff members sign in on the website.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: muted, fontSize: 13),
+                  TextButton.icon(
+                    onPressed: () => Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => const StaffLoginScreen())),
+                    icon: const Icon(Icons.badge_outlined, size: 18),
+                    label: const Text('Staff sign in'),
                   ),
                   TextButton.icon(
                     onPressed: () => showServerDialog(context),

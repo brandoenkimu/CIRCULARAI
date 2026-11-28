@@ -8,11 +8,13 @@ import '../core/theme.dart';
 class MapPin {
   final double lat;
   final double lon;
-  final Color color;
+  final Color? colorOverride;
   final IconData? icon;
   final String? label;
   final VoidCallback? onTap;
-  const MapPin(this.lat, this.lon, {this.color = Brand.teal, this.icon, this.label, this.onTap});
+  const MapPin(this.lat, this.lon, {Color? color, this.icon, this.label, this.onTap}) : colorOverride = color;
+
+  Color get color => colorOverride ?? Brand.teal;
 }
 
 /// OpenStreetMap map used for listings, firms, routes and live tracking.

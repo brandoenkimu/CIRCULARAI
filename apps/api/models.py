@@ -25,14 +25,15 @@ class ApiToken(models.Model):
     expires = models.DateTimeField()
 
     @classmethod
-    def issue(cls, user, device=''):
+    def issue(cls, user, device='', hours=None):
         """Create a token and return the plain key. It is shown once and never stored."""
         key = secrets.token_urlsafe(32)
         cls.objects.create(
             user=user,
             key_hash=hash_key(key),
             device=device[:80],
-            expires=timezone.now() + timedelta(days=TOKEN_DAYS),
+            expires=timezone.now()
+            + (timedelta(hours=hours) if hours else timedelta(days=TOKEN_DAYS)),
         )
         return key
 
