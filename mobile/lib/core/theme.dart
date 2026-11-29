@@ -152,10 +152,6 @@ ThemeData buildTheme(Skin skin, Accent accent) {
       side: BorderSide(color: line),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     ),
-    pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: ZoomPageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-    }),
   );
 }
 

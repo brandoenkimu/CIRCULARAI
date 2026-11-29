@@ -457,7 +457,7 @@ class _Bubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final deleted = m['deleted'] == true;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final bg = mine ? Brand.teal.withOpacity(dark ? 0.85 : 0.9) : (dark ? Brand.darkPanel2 : const Color(0xFFE6ECF8));
+    final bg = mine ? Brand.teal.withOpacity(dark ? 0.85 : 0.9) : (dark ? Brand.skin.panel2 : const Color(0xFFE6ECF8));
     final fg = mine ? const Color(0xFF03140F) : Theme.of(context).colorScheme.onSurface;
     final reply = m['reply'] as Map<String, dynamic>?;
     final reactions = (m['reactions'] as Map<String, dynamic>?) ?? <String, dynamic>{};
