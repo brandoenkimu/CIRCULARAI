@@ -1,6 +1,10 @@
 """Login (email or phone) with lockout, staff one-time code, signup, logout, profile."""
 
-import hashlib, secrets, time
+import hashlib
+import secrets
+import time
+from datetime import timedelta
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import (
@@ -12,12 +16,12 @@ from django.contrib.auth import (
 )
 from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.contrib.auth.decorators import login_required
-from django.core.mail import send_mail
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from apps.core.audit import audit
+from .emails import build
 from .forms import SignupForm, ProfileForm
 from .models import LoginAttempt, normalise_phone
 
@@ -65,7 +69,7 @@ def _next(request, user):
 
 
 def _locked(ident):
-    since = timezone.now() - timezone.timedelta(seconds=settings.LOGIN_LOCK_SECONDS)
+    since = timezone.now() - timedelta(seconds=settings.LOGIN_LOCK_SECONDS)
     return (
         LoginAttempt.objects.filter(ident=ident, created__gte=since).count()
         >= settings.LOGIN_MAX_FAILURES
@@ -78,6 +82,19 @@ def _finish(request, user):
     LoginAttempt.objects.filter(ident__in=[user.email, user.phone]).delete()
     audit(request, 'auth.login', user.email, user=user)
     return redirect(_next(request, user) or ROLE_HOME[user.role])
+
+
+def _send_otp_email(user, code, footnote):
+    """Send a sign-in code as a branded HTML email with a plain-text fallback."""
+    from .recovery import mail_ok
+
+    text, html = build(
+        'Your sign-in code',
+        ['Use this one-time code to finish signing in to CircularAI.'],
+        code=code,
+        footnote=footnote,
+    )
+    return mail_ok(user.email, 'Your CircularAI sign-in code', text, html)
 
 
 def login_view(request):
@@ -109,12 +126,10 @@ def login_view(request):
                     'sent': time.time(),
                     'next': _next(request, user) or '',
                 }
-                from .recovery import mail_ok
-
-                sent = mail_ok(
-                    user.email,
-                    'Your CircularAI sign-in code',
-                    f'Your one-time code is {code}. It expires in 5 minutes. If this was not you, change your password.',
+                sent = _send_otp_email(
+                    user,
+                    code,
+                    footnote='It expires in 5 minutes. If this was not you, change your password.',
                 )
                 if settings.SHOW_DEMO_LOGINS:
                     messages.info(request, f'Developer mode code: {code}')
@@ -159,17 +174,14 @@ def otp_view(request):
         if time.time() > o['exp']:
             error = 'This code has expired. Sign in again.'
             request.session.pop('otp')
-        elif hashlib.sha256(code.encode()).hexdigest() == o['h'] and secrets.compare_digest(
-            code, code
-        ):
+        elif secrets.compare_digest(hashlib.sha256(code.encode()).hexdigest(), o['h']):
             user = U.objects.get(pk=o['uid'])
             request.session.pop('otp')
-            request.POST._mutable = False
             return _finish(request, user)
         else:
             o['tries'] -= 1
             request.session['otp'] = o
-            error = f"That code is not right. {max(o['tries'],0)} tries left."
+            error = f"That code is not right. {max(o['tries'], 0)} tries left."
             audit(request, 'auth.otp_failed', str(o['uid']))
             if o['tries'] <= 0:
                 request.session.pop('otp')
@@ -188,8 +200,6 @@ def _mask(e):
 
 @require_POST
 def otp_resend(request):
-    from apps.core.ratelimit import limit
-
     o = request.session.get('otp')
     if not o:
         return redirect('login')
@@ -198,8 +208,6 @@ def otp_resend(request):
         return redirect('otp')
     user = U.objects.filter(pk=o['uid']).first()
     if user:
-        from .recovery import mail_ok
-
         code = f'{secrets.randbelow(10**6):06d}'
         o.update(
             h=hashlib.sha256(code.encode()).hexdigest(),
@@ -208,11 +216,7 @@ def otp_resend(request):
             sent=time.time(),
         )
         request.session['otp'] = o
-        ok = mail_ok(
-            user.email,
-            'Your CircularAI sign-in code',
-            f'Your one-time code is {code}. It expires in 5 minutes.',
-        )
+        ok = _send_otp_email(user, code, footnote='It expires in 5 minutes.')
         if settings.SHOW_DEMO_LOGINS:
             messages.info(request, f'Developer mode code: {code}')
         (
