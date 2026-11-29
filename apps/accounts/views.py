@@ -93,6 +93,15 @@ def _send_otp_email(user, code, footnote):
         ['Use this one-time code to finish signing in to CircularAI.'],
         code=code,
         footnote=footnote,
+        alert={
+            'title': "Didn't try to sign in?",
+            'text': (
+                'Someone else may know your password. Change it now so they cannot '
+                'sign in again, and make sure your email account is also secure.'
+            ),
+            'label': 'Change my password',
+            'url': f'{settings.SITE_URL}/forgot/',
+        },
     )
     return mail_ok(user.email, 'Your CircularAI sign-in code', text, html)
 
