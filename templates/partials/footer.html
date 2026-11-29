@@ -2,15 +2,25 @@
 <footer class="foot2">
   <div class="wrap">
     {% if not user.is_staff_member %}
-      <div class="cta"><h2>{% tr 'Turn waste into value.' %}</h2><p>Scan an item, see what it is worth, and hand it to a collector near you.</p>
+      <div class="cta">
+        <h2>{% tr 'Turn waste into value.' %}</h2>
+        <p>Scan an item, see what it is worth, and hand it to a collector near you.</p>
         <a class="pillbtn d-inline-block"
-           href="{% if user.is_authenticated %}{% url 'scan' %}{% else %}{% url 'signup' %}{% endif %}">{% if user.is_authenticated %}Scan an item{% else %}Get started free{% endif %}</a></div>
+           href="{% if user.is_authenticated %}{% url 'scan' %}{% else %}{% url 'signup' %}{% endif %}">
+          {% if user.is_authenticated %}Scan an item{% else %}Get started free{% endif %}
+        </a>
+      </div>
     {% endif %}
+
     <div class="cols">
-      <div><a class="brand" href="{% url 'home' %}"><span data-logo style="width:34px;height:34px;display:inline-block"></span><span>Circular<b class="grad">AI</b></span></a>
+      <div>
+        <a class="brand" href="{% url 'home' %}">
+          <span data-logo style="width:34px;height:34px;display:inline-block"></span>
+          <span>Circular<b class="grad">AI</b></span>
+        </a>
         <p class="tag">{% tr 'AI-driven circular economy platform for waste classification, recovery prediction and resource exchange.' %}</p>
         <div class="fsoc">
-          <a href="https://x.com" rel="noopener" target="_blank" aria-label="X">
+          <a href="https://x.com/bentelybrand" rel="noopener" target="_blank" aria-label="X">
             <svg viewBox="0 0 24 24" fill="currentColor">
               <path d="M18.2 2.2h3.3l-7.2 8.3 8.5 11.3h-6.7l-5.2-6.8-6 6.8H1.6l7.7-8.8L1.2 2.2H8l4.7 6.2zm-1.2 17.6h1.8L7 4.1H5z" />
             </svg>
@@ -23,12 +33,20 @@
               <path d="M4.98 3.5a2.5 2.5 0 11-.02 5 2.5 2.5 0 01.02-5zM3 9.75h4V21H3zM9.5 9.75h3.8v1.6h.06c.53-1 1.84-2 3.8-2 4.07 0 4.84 2.6 4.84 6V21h-4v-4.9c0-1.2 0-2.7-1.7-2.7s-1.9 1.3-1.9 2.6V21h-4z" />
             </svg>
           </a>
-          <a href="https://github.com"
+          <a href="https://github.com/brandoenkimu"
              rel="noopener"
              target="_blank"
              aria-label="GitHub">
             <svg viewBox="0 0 24 24" fill="currentColor">
               <path d="M12 .5a11.5 11.5 0 00-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.4 1 .1-.8.4-1.3.8-1.6-2.600-.3-5.300-1.300-5.300-5.700 0-1.300.5-2.300 1.200-3.100-.1-.3-.5-1.500.1-3.100 0 0 1-.3 3.200 1.200a11 11 0 015.800 0c2.200-1.500 3.200-1.200 3.200-1.200.6 1.600.2 2.800.1 3.100.8.800 1.200 1.800 1.200 3.100 0 4.400-2.700 5.400-5.300 5.700.4.4.8 1.100.8 2.200v3.200c0 .3.2.7.8.6A11.500 11.500 0 0012 .5z" />
+            </svg>
+          </a>
+          <a href="https://www.facebook.com"
+             rel="noopener"
+             target="_blank"
+             aria-label="Facebook">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M22 12a10 10 0 10-11.6 9.9v-7H7.9V12h2.5V9.8c0-2.5 1.5-3.9 3.8-3.9 1.1 0 2.2.2 2.2.2v2.4h-1.2c-1.2 0-1.6.8-1.6 1.6V12h2.7l-.4 2.9h-2.3v7A10 10 0 0022 12z" />
             </svg>
           </a>
           <a href="mailto:help@circularai.app" aria-label="Email">
@@ -44,22 +62,47 @@
           </a>
         </div>
       </div>
+
       <div class="fl">
         <h6>{% tr 'Explore' %}</h6>
-        <a href="{% url 'marketplace' %}">{% tr 'Marketplace' %}</a><a href="{% if user.is_authenticated %}{% url 'scan' %}{% else %}{% url 'login' %}?next=/scan/{% endif %}">{% tr 'AI scan' %}</a><a href="{% url 'firms' %}">{% tr 'Firms' %}</a><a href="{% url 'impact' %}">{% tr 'Impact' %}</a>
+        <a href="{% url 'marketplace' %}">{% tr 'Marketplace' %}</a>
+        <a href="{% if user.is_authenticated %}{% url 'scan' %}{% else %}{% url 'login' %}?next=/scan/{% endif %}">{% tr 'AI scan' %}</a>
+        <a href="{% url 'firms' %}">{% tr 'Firms' %}</a>
+        <a href="{% url 'impact' %}">{% tr 'Impact' %}</a>
       </div>
+
       <div class="fl">
         <h6>{% tr 'Platform' %}</h6>
-        <a href="{% url 'how' %}">{% tr 'How it works' %}</a><a href="{% url 'support' %}">{% tr 'Support' %}</a><a href="{% url 'help' %}">Help centre</a><a href="{% url 'careers' %}">Careers</a>
+        <a href="{% url 'how' %}">{% tr 'How it works' %}</a>
+        <a href="{% url 'support' %}">{% tr 'Support' %}</a>
+        <a href="{% url 'help' %}">Help centre</a>
+        <a href="{% url 'careers' %}">Careers</a>
         {% if user.is_authenticated %}
           <a href="{% url 'dashboard' %}">{% tr 'Dashboard' %}</a>
         {% else %}
           <a href="{% url 'login' %}">{% tr 'Login' %}</a>
         {% endif %}
       </div>
-      <div><h6>{% tr 'Status' %}</h6><div class="promo"><b><span class="stat-dot"><span class="dot"></span>{% tr 'All systems running' %}</span></b><p>Real-time scan, chat and pickup services are online.</p><a class="btn btn-sm btn-soft" href="{% url 'support' %}">{% tr 'Contact support' %}</a></div></div>
+
+      <div>
+        <h6>{% tr 'Status' %}</h6>
+        <div class="promo">
+          <b><span class="stat-dot"><span class="dot"></span>{% tr 'All systems running' %}</span></b>
+          <p>Real-time scan, chat and pickup services are online.</p>
+          <a class="btn btn-sm btn-soft" href="{% url 'support' %}">{% tr 'Contact support' %}</a>
+        </div>
+      </div>
     </div>
-    <div class="legal"><span>© {% now "Y" %} CircularAI. {% tr 'All rights reserved.' %}</span><span><a href="{% url 'terms' %}">Terms</a><a href="{% url 'privacy' %}">Privacy</a><a href="{% url 'support' %}">{% tr 'Support' %}</a><a href="{% url 'how' %}">{% tr 'How it works' %}</a></span></div>
+
+    <div class="legal">
+      <span>© {% now "Y" %} CircularAI. {% tr 'All rights reserved.' %}</span>
+      <span>
+        <a href="{% url 'terms' %}">Terms</a>
+        <a href="{% url 'privacy' %}">Privacy</a>
+        <a href="{% url 'support' %}">{% tr 'Support' %}</a>
+        <a href="{% url 'how' %}">{% tr 'How it works' %}</a>
+      </span>
+    </div>
   </div>
   <div class="wmark" aria-hidden="true">CircularAI</div>
 </footer>
