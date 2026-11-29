@@ -9,7 +9,6 @@ import '../../core/theme.dart';
 import '../../widgets/appearance.dart';
 import '../../widgets/common.dart';
 import '../../widgets/profile_header.dart';
-import '../auth.dart';
 import '../chat.dart';
 import '../more.dart';
 import 'staff_admin.dart';
@@ -287,7 +286,6 @@ class _StaffAccount extends StatelessWidget {
       Panel(child: const AppearancePicker()),
       const Section('Security'),
       MenuRow(Icons.lock_outline, 'Change password', () => _password(context)),
-      MenuRow(Icons.dns_outlined, 'Server', () => showServerDialog(context), subtitle: s.baseUrl),
       const SizedBox(height: 8),
       OutlinedButton.icon(
         style: OutlinedButton.styleFrom(

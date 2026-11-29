@@ -677,7 +677,6 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = Session.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: SafeArea(
@@ -688,7 +687,6 @@ class SettingsScreen extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 12),
-          _Item(Icons.dns_outlined, 'Server', s.baseUrl, () => showServerDialog(context)),
           _Item(Icons.lock_outline, 'Change password', 'Signs out your other phones', () => _password(context)),
           const Section('Privacy'),
           Text('You can see and remove the data we hold about you. Messages you sent are cleared when you delete your account.',

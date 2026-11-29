@@ -146,6 +146,17 @@ class Session extends ChangeNotifier {
   Future<void> refreshCounts() async {
     if (!signedIn) return;
     try {
+      if (isStaff) {
+        // staff tokens are not accepted by the member dashboard, so count from the shared endpoints
+        final n = await api.get('notifications/');
+        final c = await api.get('chat/');
+        unreadNotifications =
+            ((n['items'] as List?) ?? const []).where((e) => (e as Map)['read'] != true).length;
+        unreadMessages = ((c['items'] as List?) ?? const [])
+            .fold<int>(0, (a, e) => a + (((e as Map)['unread'] as num?)?.toInt() ?? 0));
+        notifyListeners();
+        return;
+      }
       final r = await api.get('dashboard/');
       unreadMessages = (r['unread_messages'] as num?)?.toInt() ?? 0;
       unreadNotifications = (r['unread_notifications'] as num?)?.toInt() ?? 0;
