@@ -14,7 +14,7 @@ services:
       - {key: DJANGO_SECRET_KEY, generateValue: true}
       - {key: DJANGO_ALLOWED_HOSTS, sync: false}      # e.g. circularai.onrender.com
       - {key: CSRF_TRUSTED_ORIGINS, sync: false}      # e.g. https://circularai.onrender.com
-      - {key: SITE_URL, sync: false}                  # https://circularai.onrender.com
+      - {key: SITE_URL, sync: false}                  # https://circularai.onrender.com (no trailing slash)
       - {key: DB_NAME, sync: false}
       - {key: DB_USER, sync: false}
       - {key: DB_PASSWORD, sync: false}
@@ -30,3 +30,11 @@ services:
       - {key: GOOGLE_CLIENT_SECRET, sync: false}
       - {key: FACEBOOK_APP_ID, sync: false}
       - {key: FACEBOOK_APP_SECRET, sync: false}
+      - {key: EMAIL_HOST, value: smtp.gmail.com}
+      - {key: EMAIL_PORT, value: "587"}
+      - {key: EMAIL_USE_TLS, value: "1"}
+      - {key: EMAIL_HOST_USER, sync: false}           # your Gmail address
+      - {key: EMAIL_HOST_PASSWORD, sync: false}       # 16-character Gmail app password
+      - {key: DEFAULT_FROM_EMAIL, sync: false}        # e.g. CircularAI <yourgmail@gmail.com>
+      - {key: OWNER_EMAIL, sync: false}               # where mail for admin@/help@ placeholders goes
+      - {key: SHOW_DEMO_LOGINS, value: "0"}
