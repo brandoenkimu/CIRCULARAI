@@ -155,16 +155,11 @@ class _WarehouseScreenState extends State<WarehouseScreen> {
   String _measure = 'kg';
   int _key = 0;
 
-  Widget _drop(String label, String value, List<String> options, void Function(String) on) => Expanded(
-        child: DropdownButtonFormField<String>(
-          value: options.contains(value) ? value : options.first,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: label),
-          items: [for (final o in options) DropdownMenuItem(value: o, child: Text(o.replaceAll('_', ' '), overflow: TextOverflow.ellipsis))],
-          onChanged: (v) {
-            if (v != null) on(v);
-          },
-        ),
+  Widget _drop(String label, String value, List<String> options, void Function(String) on) => ChoiceField(
+        label: label,
+        value: value,
+        options: [for (final o in options) MapEntry(o, o.replaceAll('_', ' '))],
+        onChanged: on,
       );
 
   @override
@@ -201,37 +196,16 @@ class _WarehouseScreenState extends State<WarehouseScreen> {
                 ]),
               ),
               const SizedBox(height: 12),
-              Row(children: [
-                _drop('Rows', _rows, dims, (v) => setState(() => _rows = v)),
-                const SizedBox(width: 8),
-                _drop('Columns', _cols, dims, (v) => setState(() => _cols = v)),
-              ]),
+              _drop('Rows', _rows, dims, (v) => setState(() => _rows = v)),
               const SizedBox(height: 10),
-              Row(children: [_drop('Measure', _measure, measures, (v) => setState(() => _measure = v))]),
+              _drop('Columns', _cols, dims, (v) => setState(() => _cols = v)),
+              const SizedBox(height: 10),
+              _drop('Measure', _measure, measures, (v) => setState(() => _measure = v)),
               const SizedBox(height: 14),
               if (rws.isEmpty)
                 const EmptyState(icon: Icons.grid_on, title: 'No data yet', text: 'Press Run ETL to load facts.')
               else
-                Card(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: DataTable(
-                      columnSpacing: 22,
-                      columns: [
-                        const DataColumn(label: Text('')),
-                        for (final c in cols) DataColumn(label: Text(c), numeric: true),
-                      ],
-                      rows: [
-                        for (var i = 0; i < rws.length; i++)
-                          DataRow(cells: [
-                            DataCell(Text(rws[i], style: const TextStyle(fontWeight: FontWeight.w700))),
-                            for (var j = 0; j < cols.length; j++)
-                              DataCell(Text(i < table.length && j < (table[i] as List).length ? '${(table[i] as List)[j]}' : '')),
-                          ]),
-                      ],
-                    ),
-                  ),
-                ),
+                _Pivot(rows: rws, cols: cols, table: table),
             ]);
           },
         ),
@@ -415,6 +389,80 @@ class SurveysScreen extends StatelessWidget {
         for (final c in ((d['comments'] as List?) ?? const []))
           Padding(padding: const EdgeInsets.only(bottom: 8), child: Panel(child: Text('$c'))),
       ],
+    );
+  }
+}
+
+/// Pivot table: row names stay fixed on the left while the numbers scroll sideways.
+class _Pivot extends StatelessWidget {
+  final List<String> rows;
+  final List<String> cols;
+  final List table;
+  const _Pivot({required this.rows, required this.cols, required this.table});
+
+  String _cell(int i, int j) {
+    if (i >= table.length) return '';
+    final r = table[i] as List;
+    if (j >= r.length) return '';
+    final v = num0(r[j]);
+    return v == 0 ? '-' : (v % 1 == 0 ? v.toStringAsFixed(0) : v.toStringAsFixed(1));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = mutedOf(context);
+    const rowH = 46.0;
+    return Panel(
+      padding: EdgeInsets.zero,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // fixed first column
+          Container(
+            width: 112,
+            color: Brand.skin.panel2,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const SizedBox(height: rowH),
+              for (final r in rows)
+                Container(
+                  height: rowH,
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(r, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                ),
+            ]),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Column(children: [
+                Row(children: [
+                  for (final c in cols)
+                    Container(
+                      width: 84,
+                      height: rowH,
+                      alignment: Alignment.centerRight,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(c, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                    ),
+                ]),
+                for (var i = 0; i < rows.length; i++)
+                  Row(children: [
+                    for (var j = 0; j < cols.length; j++)
+                      Container(
+                        width: 84,
+                        height: rowH,
+                        alignment: Alignment.centerRight,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(border: Border(top: BorderSide(color: lineOf(context)))),
+                        child: Text(_cell(i, j), style: TextStyle(fontWeight: FontWeight.w600, color: _cell(i, j) == '-' ? muted : null)),
+                      ),
+                  ]),
+              ]),
+            ),
+          ),
+        ]),
+      ),
     );
   }
 }

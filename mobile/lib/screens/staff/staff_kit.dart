@@ -334,3 +334,41 @@ class MonthBar extends StatelessWidget {
         IconButton(onPressed: () => onChange(_shift(1)), icon: const Icon(Icons.chevron_right)),
       ]);
 }
+
+/// A label + value field that opens a list to choose from. Replaces dropdowns, whose label can collide with the value.
+class ChoiceField extends StatelessWidget {
+  final String label;
+  final String value; // the selected key
+  final List<MapEntry<String, String>> options; // key -> text shown
+  final void Function(String key) onChanged;
+  const ChoiceField({super.key, required this.label, required this.value, required this.options, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    var shown = value;
+    for (final o in options) {
+      if (o.key == value) shown = o.value;
+    }
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () async {
+        final k = await pickOne(context, label, options);
+        if (k != null) onChanged(k);
+      },
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+        decoration: BoxDecoration(color: Brand.skin.panel2, borderRadius: BorderRadius.circular(14)),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(label, style: TextStyle(color: mutedOf(context), fontSize: 12)),
+              const SizedBox(height: 3),
+              Text(shown, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+          Icon(Icons.keyboard_arrow_down, color: mutedOf(context)),
+        ]),
+      ),
+    );
+  }
+}

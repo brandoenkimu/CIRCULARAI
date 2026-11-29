@@ -45,12 +45,7 @@ class _HrPeopleScreenState extends State<HrPeopleScreen> {
               const SizedBox(height: 10),
               TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Work email')),
               const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                value: role,
-                decoration: const InputDecoration(labelText: 'Role'),
-                items: [for (final r in Session.staffRoles.toList()..sort()) DropdownMenuItem(value: r, child: Text(roleLabel(r)))],
-                onChanged: (v) => setS(() => role = v ?? role),
-              ),
+              ChoiceField(label: 'Role', value: role, options: [for (final r in Session.staffRoles.toList()..sort()) MapEntry(r, roleLabel(r))], onChanged: (v) => setS(() => role = v)),
               const SizedBox(height: 10),
               TextField(controller: title, decoration: const InputDecoration(labelText: 'Job title')),
               const SizedBox(height: 10),
@@ -107,15 +102,11 @@ class _HrPeopleScreenState extends State<HrPeopleScreen> {
               const SizedBox(height: 10),
               TextField(controller: salary, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Monthly salary (KES)')),
               const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
+              ChoiceField(
+                label: 'Status',
                 value: status,
-                decoration: const InputDecoration(labelText: 'Status'),
-                items: const [
-                  DropdownMenuItem(value: 'active', child: Text('Active')),
-                  DropdownMenuItem(value: 'suspended', child: Text('Suspended')),
-                  DropdownMenuItem(value: 'exited', child: Text('Exited')),
-                ],
-                onChanged: (v) => setS(() => status = v ?? status),
+                options: const [MapEntry('active', 'Active'), MapEntry('suspended', 'Suspended'), MapEntry('exited', 'Exited')],
+                onChanged: (v) => setS(() => status = v),
               ),
             ]),
           ),
@@ -519,12 +510,7 @@ class _HrJobsScreenState extends State<HrJobsScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               TextField(controller: title, decoration: const InputDecoration(labelText: 'Job title')),
               const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                value: role,
-                decoration: const InputDecoration(labelText: 'System role'),
-                items: [for (final r in Session.staffRoles.toList()..sort()) DropdownMenuItem(value: r, child: Text(roleLabel(r)))],
-                onChanged: (v) => setS(() => role = v ?? role),
-              ),
+              ChoiceField(label: 'System role', value: role, options: [for (final r in Session.staffRoles.toList()..sort()) MapEntry(r, roleLabel(r))], onChanged: (v) => setS(() => role = v)),
               const SizedBox(height: 10),
               TextField(controller: dept, decoration: const InputDecoration(labelText: 'Department')),
               const SizedBox(height: 10),

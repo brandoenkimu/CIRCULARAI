@@ -101,15 +101,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                 keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(labelText: 'Work email')),
             const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              value: role,
-              decoration: const InputDecoration(labelText: 'Role'),
-              items: [
-                for (final r in Session.staffRoles.toList()..sort())
-                  DropdownMenuItem(value: r, child: Text(roleLabel(r))),
-              ],
-              onChanged: (v) => setS(() => role = v ?? role),
-            ),
+            ChoiceField(label: 'Role', value: role, options: [for (final r in Session.staffRoles.toList()..sort()) MapEntry(r, roleLabel(r))], onChanged: (v) => setS(() => role = v)),
           ]),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
