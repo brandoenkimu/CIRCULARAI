@@ -1,0 +1,724 @@
+/* Website chat: two panes on desktop, one pane at a time on phones. Uses the theme tokens from theme.css. */
+
+[hidden] {
+  display: none !important;
+}
+
+.wc {
+  position: relative;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  height: min(720px, calc(100vh - 170px));
+  min-height: 520px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+/* ----- conversation list ----- */
+.wc-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 90%, var(--bg));
+}
+.wc-list-head {
+  padding: 1rem 1rem 0.6rem;
+  font-family: var(--fd);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.wc-convs {
+  list-style: none;
+  margin: 0;
+  padding: 0.3rem;
+  overflow: auto;
+  flex: 1;
+}
+.wc-conv {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  padding: 0.6rem 0.7rem;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--fg);
+  text-align: left;
+  text-decoration: none;
+  position: relative;
+  transition: background 0.15s;
+}
+.wc-conv:hover {
+  background: var(--panel2);
+  color: var(--fg);
+}
+.wc-conv.on {
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--a1) 22%, transparent),
+    color-mix(in srgb, var(--a2) 12%, transparent)
+  );
+  box-shadow: inset 2px 0 0 var(--a1);
+}
+.wc-conv-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.wc-conv-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.wc-conv-top b {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wc-conv-top time {
+  font-size: 0.7rem;
+  color: var(--mut);
+  flex: none;
+}
+.wc-prev {
+  font-size: 0.8rem;
+  color: var(--mut);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wc-badge {
+  flex: none;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--a1);
+  color: var(--on-a);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+.wc-sec {
+  padding: 0.9rem 0.8rem 0.4rem;
+  font-family: var(--fm);
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+.wc-none {
+  padding: 0.8rem;
+  font-size: 0.85rem;
+  color: var(--mut);
+}
+.wc-av {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, var(--a1), var(--a2));
+  color: var(--on-a);
+  font-weight: 700;
+}
+.wc-online {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ok);
+  border: 2px solid var(--panel);
+}
+
+/* ----- thread ----- */
+.wc-thread {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.wc-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.wc-back {
+  display: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--fg);
+  font-size: 1.6rem;
+  line-height: 1;
+  place-items: center;
+}
+.wc-head-main {
+  min-width: 0;
+  flex: 1;
+}
+.wc-head-main b {
+  font-weight: 600;
+}
+.wc-role {
+  margin-left: 0.4rem;
+  font-size: 0.7rem;
+  color: var(--a1);
+  font-weight: 600;
+}
+.wc-sub {
+  font-size: 0.78rem;
+  color: var(--mut);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wc-sub.live {
+  color: var(--ok);
+}
+.wc-conn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--fm);
+  font-size: 0.68rem;
+  color: var(--mut);
+  white-space: nowrap;
+}
+.wc-conn i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mut);
+}
+.wc-conn.live i {
+  background: var(--ok);
+}
+.wc-conn.busy i,
+.wc-conn.reconnecting i {
+  background: var(--warn);
+}
+
+.wc-log {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 1rem clamp(0.8rem, 2vw, 1.5rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  background:
+    radial-gradient(
+      60% 40% at 20% 0%,
+      color-mix(in srgb, var(--a1) 7%, transparent),
+      transparent 70%
+    ),
+    var(--panel);
+}
+.wc-hello {
+  margin: auto;
+  color: var(--mut);
+  font-size: 0.9rem;
+  text-align: center;
+}
+.wc-day {
+  align-self: center;
+  margin: 0.7rem 0 0.3rem;
+  padding: 0.15rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel2);
+  color: var(--mut);
+  font-size: 0.7rem;
+}
+
+/* ----- message ----- */
+.wc-msg {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0.12rem 0;
+  max-width: 100%;
+}
+.wc-msg.me {
+  align-items: flex-end;
+}
+.wc-bubble {
+  max-width: min(72%, 560px);
+  padding: 0.5rem 0.85rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 18px 18px 18px 6px;
+  background: var(--panel2);
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.wc-msg.me .wc-bubble {
+  border-color: transparent;
+  border-radius: 18px 18px 6px 18px;
+  background: linear-gradient(135deg, var(--a1), var(--a2));
+  color: var(--on-a);
+}
+.wc-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.94rem;
+  line-height: 1.45;
+}
+.wc-msg.gone .wc-bubble {
+  background: transparent;
+  border: 1px dashed var(--line);
+  color: var(--mut);
+  cursor: default;
+}
+.wc-msg.gone .wc-text {
+  font-style: italic;
+}
+.wc-quote {
+  max-width: min(72%, 560px);
+  margin-bottom: -0.2rem;
+  padding: 0.35rem 0.6rem 0.45rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border-left: 3px solid var(--a1);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--a1) 12%, transparent);
+  font-size: 0.78rem;
+}
+.wc-quote b {
+  font-weight: 600;
+}
+.wc-quote span {
+  color: var(--mut);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wc-rx {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+.wc-rx button {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel2);
+  color: var(--fg);
+  padding: 0 0.5rem;
+  font-size: 0.78rem;
+  line-height: 1.6;
+}
+.wc-rx button[aria-pressed='true'] {
+  border-color: var(--a1);
+  background: color-mix(in srgb, var(--a1) 16%, var(--panel2));
+}
+.wc-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 2px;
+  padding: 0 0.3rem;
+  font-size: 0.68rem;
+  color: var(--mut);
+}
+.wc-status {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--mut);
+  cursor: pointer;
+}
+.wc-status.read {
+  color: var(--a1);
+}
+.wc-tick {
+  display: block;
+}
+
+/* hover actions (desktop). On touch screens the bubble tap opens the menu instead. */
+.wc-acts {
+  position: absolute;
+  top: -15px;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+.wc-msg.me .wc-acts {
+  right: 0.4rem;
+}
+.wc-msg:not(.me) .wc-acts {
+  left: 0.4rem;
+}
+.wc-msg:hover .wc-acts,
+.wc-msg:focus-within .wc-acts {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.wc-acts button {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg);
+  font-size: 0.95rem;
+  display: grid;
+  place-items: center;
+}
+.wc-acts button:hover {
+  background: var(--panel2);
+}
+@media (hover: none) {
+  .wc-acts {
+    display: none;
+  }
+}
+
+.wc-typing {
+  align-self: flex-start;
+  display: flex;
+  gap: 4px;
+  margin-top: 0.3rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel2);
+}
+.wc-typing i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mut);
+  animation: wc-bn 1s infinite;
+}
+.wc-typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.wc-typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes wc-bn {
+  50% {
+    transform: translateY(-4px);
+    opacity: 0.4;
+  }
+}
+
+/* ----- message menu (fixed, appended to body) ----- */
+.wc-menu {
+  position: fixed;
+  z-index: 1080;
+  width: 260px;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.wc-menu-react {
+  display: flex;
+  justify-content: space-between;
+  gap: 2px;
+  margin-bottom: 0.35rem;
+  padding: 0.2rem 0.2rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.wc-menu-react button {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 1.35rem;
+  transition: transform 0.15s;
+}
+.wc-menu-react button:hover {
+  background: var(--panel2);
+  transform: scale(1.1);
+}
+.wc-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+}
+.wc-menu-item:hover,
+.wc-menu-item:focus-visible {
+  background: var(--panel2);
+}
+.wc-menu-item.danger {
+  color: var(--bad);
+}
+.wc-menu-ic {
+  width: 1.4rem;
+  text-align: center;
+}
+
+/* ----- message info panel ----- */
+.wc-info {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  width: min(340px, 100%);
+  display: flex;
+  flex-direction: column;
+  padding: 0 1.1rem 1rem;
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  animation: wc-in 0.25s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes wc-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+.wc-info-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 0 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+.wc-info-row {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 0.6rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+.wc-info-k {
+  font-weight: 600;
+}
+.wc-info-v {
+  color: var(--mut);
+}
+
+/* ----- reply bar, emoji panel, composer ----- */
+.wc-reply {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.5rem 0.9rem 0;
+  padding: 0.5rem 0.6rem 0.5rem 0.9rem;
+  border-left: 3px solid var(--a1);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--a1) 10%, transparent);
+  font-size: 0.82rem;
+}
+.wc-reply-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.wc-reply-label {
+  color: var(--mut);
+}
+.wc-reply-body span:last-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wc-emoji {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 2px;
+  max-height: 140px;
+  overflow: auto;
+  margin: 0.5rem 0.9rem 0;
+  padding: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel2);
+}
+.wc-emoji button {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 1.25rem;
+  padding: 0.15rem;
+}
+.wc-emoji button:hover {
+  background: var(--panel);
+}
+.wc-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.7rem 0.9rem 0.9rem;
+  border-top: 1px solid var(--line);
+}
+.wc-icon {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg);
+  font-size: 1.2rem;
+  display: grid;
+  place-items: center;
+}
+.wc-icon:hover {
+  background: var(--panel2);
+}
+.wc-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 140px;
+  resize: none;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel2);
+  color: var(--fg);
+  font: inherit;
+  line-height: 1.4;
+}
+.wc-input:focus {
+  outline: 0;
+  border-color: var(--a1);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--a1) 18%, transparent);
+}
+.wc-send {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(120deg, var(--a1), var(--a2));
+  color: var(--on-a);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 8px 22px -10px var(--a2);
+}
+.wc-send:disabled {
+  opacity: 0.5;
+}
+.wc-notice {
+  padding: 0.8rem 1rem;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* ----- empty state, toast ----- */
+.wc-empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+  text-align: center;
+  color: var(--mut);
+}
+.wc-empty-ic {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 0.8rem;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  font-size: 1.6rem;
+  background: color-mix(in srgb, var(--a1) 14%, transparent);
+}
+.wc-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 1200;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  font-size: 0.85rem;
+}
+
+/* ----- connection status ----- */
+.wc-conn span {
+  line-height: 1;
+}
+
+/* ----- phones: one pane at a time ----- */
+@media (max-width: 767.98px) {
+  .wc {
+    grid-template-columns: 1fr;
+    height: calc(100vh - 150px);
+    border-radius: 16px;
+  }
+  .wc-thread {
+    display: none;
+  }
+  .wc.is-thread .wc-list {
+    display: none;
+  }
+  .wc.is-thread .wc-thread {
+    display: flex;
+  }
+  .wc-back {
+    display: grid;
+  }
+  .wc-bubble,
+  .wc-quote {
+    max-width: 84%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wc-info,
+  .wc-typing i {
+    animation: none;
+  }
+}
