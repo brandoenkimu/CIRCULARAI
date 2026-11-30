@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/api.dart';
 import '../core/config.dart';
@@ -131,6 +132,9 @@ const List<String> _emojis = [
   '😮', '😢', '😅', '🤝', '💪', '✅', '❤️', '👌', '🚚', '💰', '📦', '👋',
 ];
 
+/// Colour of the "read" ticks. Dark blue reads well on the teal bubble.
+const Color _readTick = Color(0xFF0D47A1);
+
 class ChatRoomScreen extends StatefulWidget {
   final int id;
   final String name;
@@ -142,6 +146,7 @@ class ChatRoomScreen extends StatefulWidget {
 
 class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObserver {
   final _input = TextEditingController();
+  final _focus = FocusNode();
   final _scroll = ScrollController();
   final List<Map<String, dynamic>> _msgs = [];
   Map<String, dynamic> _peer = <String, dynamic>{};
@@ -162,6 +167,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
   bool _active = true; // false while the app is in the background
   bool _slow = false; // the server asked us to slow down
 
+  int? get _myId => Session.read(context).user?['id'] as int?;
+
   int get _lastId => _msgs.isEmpty ? 0 : _msgs.last['id'] as int;
 
   @override
@@ -180,6 +187,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _input.dispose();
+    _focus.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -229,9 +237,16 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
       for (final m in _msgs) {
         final st = state['${m['id']}'] as Map<String, dynamic>?;
         if (st == null) continue;
-        if (m['deleted'] != st['deleted'] || m['read'] != st['read'] || '${m['reactions']}' != '${st['reactions']}') {
+        final differs = m['deleted'] != st['deleted'] ||
+            m['read'] != st['read'] ||
+            m['delivered'] != st['delivered'] ||
+            m['read_at'] != st['read_at'] ||
+            '${m['reactions']}' != '${st['reactions']}';
+        if (differs) {
           m['deleted'] = st['deleted'];
           m['read'] = st['read'];
+          m['delivered'] = st['delivered'];
+          m['read_at'] = st['read_at'];
           m['reactions'] = st['reactions'];
           m['mine'] = st['mine'];
           if (st['deleted'] == true) m['body'] = '';
@@ -315,6 +330,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
     Session.read(context).api.post('chat/${widget.id}/typing/').catchError((Object _) => <String, dynamic>{});
   }
 
+  void _startReply(Map<String, dynamic> m) {
+    setState(() => _replyTo = m);
+    _focus.requestFocus();
+  }
+
   Future<void> _react(Map<String, dynamic> m, String emoji) async {
     final s = Session.of(context);
     final r = await guard(context, () => s.api.post('chat/message/${m['id']}/react/', body: {'emoji': emoji}));
@@ -322,6 +342,21 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
   }
 
   Future<void> _delete(Map<String, dynamic> m) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete message?'),
+        content: const Text('It will be removed for everyone in this chat.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete', style: TextStyle(color: Brand.bad)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
     final s = Session.of(context);
     final r = await guard(context, () => s.api.post('chat/message/${m['id']}/delete/'));
     if (r != null && mounted) {
@@ -332,9 +367,15 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
     }
   }
 
+  void _copy(Map<String, dynamic> m) {
+    Clipboard.setData(ClipboardData(text: (m['body'] as String?) ?? ''));
+    toast(context, 'Copied');
+  }
+
+  /// Long-press menu. Everyone can react, reply and copy. Only the sender sees info and delete.
   void _menu(Map<String, dynamic> m) {
     if (m['deleted'] == true) return;
-    final mine = m['uid'] == Session.read(context).user?['id'];
+    final mine = m['uid'] == _myId;
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -359,9 +400,26 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
             title: const Text('Reply'),
             onTap: () {
               Navigator.pop(ctx);
-              setState(() => _replyTo = m);
+              _startReply(m);
             },
           ),
+          ListTile(
+            leading: const Icon(Icons.copy_outlined),
+            title: const Text('Copy'),
+            onTap: () {
+              Navigator.pop(ctx);
+              _copy(m);
+            },
+          ),
+          if (mine)
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: const Text('Message info'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _showInfo(m);
+              },
+            ),
           if (mine)
             ListTile(
               leading: const Icon(Icons.delete_outline, color: Brand.bad),
@@ -376,9 +434,57 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
     );
   }
 
+  /// Sent / delivered / read details for one of my messages.
+  void _showInfo(Map<String, dynamic> m) {
+    final read = m['read'] == true;
+    final delivered = m['delivered'] == true || read;
+    final readAt = m['read_at'] as String?;
+    final muted = mutedOf(context);
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Message info', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            const SizedBox(height: 12),
+            _infoRow(Icons.check, 'Sent', shortTime(m['at'] as String?), muted),
+            _infoRow(
+              Icons.done_all,
+              'Delivered',
+              delivered ? 'Yes' : 'Not yet',
+              muted,
+              color: delivered ? null : muted,
+            ),
+            _infoRow(
+              Icons.done_all,
+              'Read',
+              read ? (readAt != null ? shortTime(readAt) : 'Yes') : 'Not read yet',
+              muted,
+              color: read ? _readTick : muted,
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _infoRow(IconData icon, String label, String value, Color muted, {Color? color}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(children: [
+        Icon(icon, size: 18, color: color ?? Brand.teal),
+        const SizedBox(width: 10),
+        SizedBox(width: 90, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
+        Expanded(child: Text(value, style: TextStyle(color: muted))),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final me = Session.of(context).user?['id'];
+    final me = _myId;
     final status = _slow
         ? 'Reconnecting…'
         : ((_peer['typing'] == true) ? 'typing...' : ((_peer['status'] as String?) ?? ''));
@@ -390,7 +496,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(widget.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800), overflow: TextOverflow.ellipsis),
+              Text(widget.name,
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800), overflow: TextOverflow.ellipsis),
               if (status.isNotEmpty)
                 Text(status,
                     style: TextStyle(
@@ -432,6 +539,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
                               mine: _msgs[i]['uid'] == me,
                               onLong: () => _menu(_msgs[i]),
                               onReact: (e) => _react(_msgs[i], e),
+                              onTicks: () => _showInfo(_msgs[i]),
                             ),
                           ),
           ),
@@ -455,11 +563,15 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
                 child: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Replying to ${_replyTo!['name']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                      Text('Replying to ${_replyTo!['uid'] == me ? 'yourself' : widget.name}',
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
                       Text('${_replyTo!['body']}', maxLines: 1, overflow: TextOverflow.ellipsis),
                     ]),
                   ),
-                  IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() => _replyTo = null)),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () => setState(() => _replyTo = null),
+                  ),
                 ]),
               ),
             if (_emojiOpen)
@@ -493,6 +605,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
                 Expanded(
                   child: TextField(
                     controller: _input,
+                    focusNode: _focus,
                     minLines: 1,
                     maxLines: 5,
                     maxLength: 2000,
@@ -530,13 +643,22 @@ class _Bubble extends StatelessWidget {
   final bool mine;
   final VoidCallback onLong;
   final void Function(String emoji) onReact;
-  const _Bubble({required this.m, required this.mine, required this.onLong, required this.onReact});
+  final VoidCallback onTicks;
+  const _Bubble({
+    required this.m,
+    required this.mine,
+    required this.onLong,
+    required this.onReact,
+    required this.onTicks,
+  });
 
   @override
   Widget build(BuildContext context) {
     final deleted = m['deleted'] == true;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final bg = mine ? Brand.teal.withValues(alpha: dark ? 0.85 : 0.9) : (dark ? Brand.skin.panel2 : const Color(0xFFE6ECF8));
+    final bg = mine
+        ? Brand.teal.withValues(alpha: dark ? 0.85 : 0.9)
+        : (dark ? Brand.skin.panel2 : const Color(0xFFE6ECF8));
     final fg = mine ? const Color(0xFF03140F) : Theme.of(context).colorScheme.onSurface;
     final reply = m['reply'] as Map<String, dynamic>?;
     final reactions = (m['reactions'] as Map<String, dynamic>?) ?? <String, dynamic>{};
@@ -568,20 +690,30 @@ class _Bubble extends StatelessWidget {
                   border: Border(left: BorderSide(color: fg.withValues(alpha: 0.6), width: 3)),
                 ),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${reply['name']}', style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 12)),
-                  Text('${reply['body']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 12)),
+                  Text('${reply['name']}',
+                      style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 12)),
+                  Text('${reply['body']}',
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 12)),
                 ]),
               ),
             Text(
               deleted ? 'This message was deleted' : (m['body'] as String),
-              style: TextStyle(color: fg, fontStyle: deleted ? FontStyle.italic : FontStyle.normal, fontSize: 15),
+              style: TextStyle(
+                color: fg,
+                fontStyle: deleted ? FontStyle.italic : FontStyle.normal,
+                fontSize: 15,
+              ),
             ),
             const SizedBox(height: 2),
             Row(mainAxisSize: MainAxisSize.min, children: [
               Text(shortTime(m['at'] as String?), style: TextStyle(color: fg.withValues(alpha: 0.65), fontSize: 11)),
               if (mine && !deleted) ...[
                 const SizedBox(width: 4),
-                Icon(m['read'] == true ? Icons.done_all : Icons.done, size: 14, color: fg.withValues(alpha: 0.75)),
+                GestureDetector(
+                  onTap: onTicks,
+                  behavior: HitTestBehavior.opaque,
+                  child: _ticks(fg),
+                ),
               ],
             ]),
             if (reactions.isNotEmpty && !deleted)
@@ -592,13 +724,31 @@ class _Bubble extends StatelessWidget {
                     child: Container(
                       margin: const EdgeInsets.only(top: 4),
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                       child: Text('${e.key} ${e.value}', style: TextStyle(color: fg, fontSize: 12)),
                     ),
                   ),
               ]),
           ]),
         ),
+      ),
+    );
+  }
+
+  /// Sent: one grey tick. Delivered: two grey ticks. Read: two blue ticks.
+  Widget _ticks(Color fg) {
+    final read = m['read'] == true;
+    final delivered = m['delivered'] == true || read;
+    final String label = read ? 'Read' : (delivered ? 'Delivered' : 'Sent');
+    return Semantics(
+      label: label,
+      child: Icon(
+        delivered ? Icons.done_all : Icons.done,
+        size: 15,
+        color: read ? _readTick : fg.withValues(alpha: 0.6),
       ),
     );
   }

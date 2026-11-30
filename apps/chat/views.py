@@ -27,6 +27,35 @@ def _conversation_for(request, cid):
     return conv
 
 
+def _mark_seen(conv, me):
+    """Record that the other person's messages reached this user (delivered) and were opened (read).
+
+    Called whenever this user's chat is loaded. The read time is set only the first time.
+    """
+    now = timezone.now()
+    others = conv.messages.exclude(sender=me)
+    others.filter(delivered=False).update(delivered=True)
+    others.filter(read=False).update(read=True, read_at=now)
+
+
+def _state(messages_qs, me_id):
+    """Current status of recent messages, so the client can update ticks, deletes and reactions."""
+    recent = messages_qs.order_by('-pk')[:WINDOW].values(
+        'pk', 'deleted', 'read', 'delivered', 'read_at', 'reactions'
+    )
+    return {
+        r['pk']: {
+            'deleted': r['deleted'],
+            'read': r['read'],
+            'delivered': bool(r['delivered'] or r['read']),
+            'read_at': timezone.localtime(r['read_at']).isoformat() if r['read_at'] else None,
+            'reactions': {e: len(u) for e, u in (r['reactions'] or {}).items() if u},
+            'mine': [e for e, u in (r['reactions'] or {}).items() if me_id in u],
+        }
+        for r in recent
+    }
+
+
 def message_json(m, me_id):
     """Everything the browser needs to draw one message (deleted messages carry no text)."""
     reply = None
@@ -45,6 +74,8 @@ def message_json(m, me_id):
         'deleted': m.deleted,
         'at': timezone.localtime(m.created).isoformat(),
         'read': m.read,
+        'delivered': bool(m.delivered or m.read),
+        'read_at': timezone.localtime(m.read_at).isoformat() if m.read_at else None,
         'reply': reply,
         'reactions': {e: len(u) for e, u in (m.reactions or {}).items() if u},
         'mine': [e for e, u in (m.reactions or {}).items() if me_id in u],
@@ -80,10 +111,10 @@ def inbox(request, cid=None):
             raise Http404
         active.peer = active.other(request.user)
         active.allowed = active.peer.pk in rel
+        _mark_seen(active, request.user)
         active.msgs = list(active.messages.select_related('sender').order_by('-created')[:100])[
             ::-1
         ]
-        active.messages.filter(read=False).exclude(sender=request.user).update(read=True)
         active.msgs = [message_json(m, request.user.pk) for m in active.msgs]
     return render(
         request,
@@ -174,24 +205,12 @@ def poll(request, cid):
     """New messages after ?after=<id>, plus the current state of recent ones and the other person's presence."""
     conv = _conversation_for(request, cid)
     after = int(request.GET['after']) if request.GET.get('after', '').isdigit() else 0
-    conv.messages.filter(read=False).exclude(sender=request.user).update(read=True)
+    _mark_seen(conv, request.user)
     new = conv.messages.filter(pk__gt=after).select_related('sender', 'reply_to__sender')
-    recent = list(
-        conv.messages.order_by('-pk')[:WINDOW].values('pk', 'deleted', 'read', 'reactions')
-    )
-    state = {
-        r['pk']: {
-            'deleted': r['deleted'],
-            'read': r['read'],
-            'reactions': {e: len(u) for e, u in (r['reactions'] or {}).items() if u},
-            'mine': [e for e, u in (r['reactions'] or {}).items() if request.user.pk in u],
-        }
-        for r in recent
-    }
     return JsonResponse(
         {
             'messages': [message_json(m, request.user.pk) for m in new],
-            'state': state,
+            'state': _state(conv.messages.all(), request.user.pk),
             'peer': peer_json(conv.other(request.user), conv, request.user),
         }
     )

@@ -31,6 +31,8 @@ class Message(models.Model):
     body = models.TextField(max_length=2000)
     created = models.DateTimeField(auto_now_add=True)
     read = models.BooleanField(default=False)
+    read_at = models.DateTimeField(null=True, blank=True)  # when the recipient opened the chat
+    delivered = models.BooleanField(default=False)  # the recipient's app has fetched it
     reply_to = models.ForeignKey(
         'self', null=True, blank=True, on_delete=models.SET_NULL, related_name='replies'
     )

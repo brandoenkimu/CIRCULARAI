@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from apps.chat.models import Conversation, Message, Ticket
 from apps.chat.relations import can_chat, get_conversation, relations
-from apps.chat.views import REACTIONS, WINDOW, message_json, peer_json
+from apps.chat.views import REACTIONS, _mark_seen, _state, message_json, peer_json
 from apps.core.audit import audit, notify
 from apps.logistics import dispatch
 from apps.logistics.models import CollectorProfile, Pickup
@@ -241,27 +241,17 @@ def chat_messages(request, cid):
     conv = _conv(request, cid)
     me = request.user
     after = int(request.GET['after']) if request.GET.get('after', '').isdigit() else 0
-    conv.messages.filter(read=False).exclude(sender=me).update(read=True)
+    _mark_seen(conv, me)
     base = conv.messages.select_related('sender', 'reply_to__sender')
     new = base.filter(pk__gt=after) if after else base.order_by('-pk')[:100]
     new = list(new)
     if not after:
         new.reverse()
-    recent = conv.messages.order_by('-pk')[:WINDOW].values('pk', 'deleted', 'read', 'reactions')
-    state = {
-        r['pk']: {
-            'deleted': r['deleted'],
-            'read': r['read'],
-            'reactions': {e: len(u) for e, u in (r['reactions'] or {}).items() if u},
-            'mine': [e for e, u in (r['reactions'] or {}).items() if me.pk in u],
-        }
-        for r in recent
-    }
     peer = conv.other(me)
     return JsonResponse(
         {
             'messages': [message_json(m, me.pk) for m in new],
-            'state': state,
+            'state': _state(conv.messages.all(), me.pk),
             'peer': {**ser.person(peer), **peer_json(peer, conv, me)},
             'allowed': can_chat(me, peer),
         }
