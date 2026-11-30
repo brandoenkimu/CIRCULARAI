@@ -114,7 +114,7 @@ class _ChatTabState extends State<ChatTab> {
                               style: TextStyle(color: muted, fontSize: 12)),
                         ]),
                       ),
-                       Icon(Icons.add_comment_outlined, color: Brand.teal),
+                      Icon(Icons.add_comment_outlined, color: Brand.teal),
                     ]),
                   ),
                 ),
@@ -140,7 +140,7 @@ class ChatRoomScreen extends StatefulWidget {
   State<ChatRoomScreen> createState() => _ChatRoomScreenState();
 }
 
-class _ChatRoomScreenState extends State<ChatRoomScreen> {
+class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObserver {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   final List<Map<String, dynamic>> _msgs = [];
@@ -152,36 +152,76 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   bool _emojiOpen = false;
   bool _sending = false;
   String? _error;
-  Timer? _timer;
   DateTime _lastTyping = DateTime.fromMillisecondsSinceEpoch(0);
   bool _stick = true;
+
+  // Polling state
+  Timer? _timer;
+  Duration _delay = Config.chatPoll; // current wait between polls; grows while the server is busy
+  bool _busy = false; // a poll is in flight
+  bool _active = true; // false while the app is in the background
+  bool _slow = false; // the server asked us to slow down
 
   int get _lastId => _msgs.isEmpty ? 0 : _msgs.last['id'] as int;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(() {
       if (!_scroll.hasClients) return;
       _stick = _scroll.position.pixels >= _scroll.position.maxScrollExtent - 80;
     });
     _fetch();
-    _timer = Timer.periodic(Config.chatPoll, (_) => _fetch());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _active = true;
+      _retry();
+    } else {
+      // Stop polling while the app is in the background.
+      _active = false;
+      _timer?.cancel();
+    }
+  }
+
+  /// Schedule the next poll (one-shot, so the wait can change between polls).
+  void _schedule([Duration? after]) {
+    _timer?.cancel();
+    if (!mounted || !_active) return;
+    _timer = Timer(after ?? _delay, _fetch);
+  }
+
+  /// Wait a bit longer after each throttled or failed poll, up to 30 seconds.
+  Duration _backoff() => Duration(seconds: (_delay.inSeconds * 2).clamp(6, 30));
+
+  /// Reset to normal polling and fetch now (used on resume and by the Try again button).
+  void _retry() {
+    _delay = Config.chatPoll;
+    _fetch();
+  }
+
   Future<void> _fetch() async {
-    if (!mounted) return;
+    if (!mounted || !_active || _busy) return;
+    _busy = true;
+    _timer?.cancel();
     final s = Session.read(context);
     try {
-      final r = await s.api.get('chat/${widget.id}/messages/', query: _msgs.isEmpty ? null : {'after': '$_lastId'});
+      final r = await s.api.get(
+        'chat/${widget.id}/messages/',
+        query: _msgs.isEmpty ? null : {'after': '$_lastId'},
+      );
       if (!mounted) return;
       final fresh = ((r['messages'] as List<dynamic>?) ?? <dynamic>[]).cast<Map<String, dynamic>>();
       final state = (r['state'] as Map<String, dynamic>?) ?? <String, dynamic>{};
@@ -206,21 +246,40 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         _msgs.addAll(add);
         _loading = false;
         _error = null;
+        _slow = false;
       });
+      _delay = Config.chatPoll; // success: back to normal speed
       if (add.isNotEmpty || changed) _toBottom();
+      _schedule();
     } on ApiException catch (e) {
       if (!mounted) return;
-      if (_loading) setState(() {
+      setState(() {
         _loading = false;
-        _error = e.message;
+        if (e.status == 429) {
+          // Server is busy. Keep the messages on screen and wait longer.
+          _slow = true;
+        } else if (_msgs.isEmpty) {
+          // Only show the error screen when there is nothing else to show.
+          _error = e.message;
+        }
       });
+      _delay = _backoff();
+      _schedule();
+    } finally {
+      _busy = false;
     }
   }
 
   void _toBottom({bool force = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
-      if (force || _stick) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+      if (force || _stick) {
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+        );
+      }
     });
   }
 
@@ -320,7 +379,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   @override
   Widget build(BuildContext context) {
     final me = Session.of(context).user?['id'];
-    final status = (_peer['typing'] == true) ? 'typing...' : ((_peer['status'] as String?) ?? '');
+    final status = _slow
+        ? 'Reconnecting…'
+        : ((_peer['typing'] == true) ? 'typing...' : ((_peer['status'] as String?) ?? ''));
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
@@ -334,7 +395,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                 Text(status,
                     style: TextStyle(
                         fontSize: 12,
-                        color: _peer['online'] == true || _peer['typing'] == true ? Brand.ok : mutedOf(context))),
+                        color: _slow
+                            ? Brand.warn
+                            : (_peer['online'] == true || _peer['typing'] == true ? Brand.ok : mutedOf(context)))),
             ]),
           ),
         ]),
@@ -345,9 +408,13 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : (_error != null && _msgs.isEmpty)
-                    ? ErrorView(message: _error!, onRetry: _fetch)
+                    ? ErrorView(message: _error!, onRetry: _retry)
                     : _msgs.isEmpty
-                        ? const EmptyState(icon: Icons.waving_hand_outlined, title: 'Say hello', text: 'Messages are private between you two.')
+                        ? const EmptyState(
+                            icon: Icons.waving_hand_outlined,
+                            title: 'Say hello',
+                            text: 'Messages are private between you two.',
+                          )
                         : ListView.builder(
                             controller: _scroll,
                             padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
@@ -375,7 +442,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                 decoration: BoxDecoration(
                   color: Brand.teal.withOpacity(0.10),
                   borderRadius: BorderRadius.circular(12),
-                  border:  Border(left: BorderSide(color: Brand.teal, width: 3)),
+                  border: Border(left: BorderSide(color: Brand.teal, width: 3)),
                 ),
                 child: Row(children: [
                   Expanded(
@@ -429,10 +496,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                 ),
                 const SizedBox(width: 6),
                 Container(
-                  decoration:  BoxDecoration(gradient: Brand.gradient, shape: BoxShape.circle),
+                  decoration: BoxDecoration(gradient: Brand.gradient, shape: BoxShape.circle),
                   child: IconButton(
                     icon: _sending
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF03140F)))
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF03140F)),
+                          )
                         : const Icon(Icons.send_rounded, color: Color(0xFF03140F)),
                     onPressed: _sending ? null : _send,
                   ),

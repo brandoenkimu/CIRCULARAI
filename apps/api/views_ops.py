@@ -235,7 +235,7 @@ def chat_start(request, uid):
     return JsonResponse({'id': get_conversation(request.user, other).pk})
 
 
-@endpoint('GET', rate=('chat-poll', 90, 60), staff='any')
+@endpoint('GET', rate=('chat-poll', 300, 60), staff='any')
 def chat_messages(request, cid):
     """First call: latest messages. Then pass ?after=<last id> every few seconds for new ones and state changes."""
     conv = _conv(request, cid)
