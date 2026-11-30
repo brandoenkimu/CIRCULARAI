@@ -147,7 +147,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
   Map<String, dynamic> _peer = <String, dynamic>{};
   final List<String> _reactions = const ['👍', '❤️', '😂', '😮', '😢', '🙏'];
   Map<String, dynamic>? _replyTo;
-  bool _loading = true;
+  bool _loading = true; // true until the first successful load (or a non-busy error)
   bool _allowed = true;
   bool _emojiOpen = false;
   bool _sending = false;
@@ -253,16 +253,16 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
       _schedule();
     } on ApiException catch (e) {
       if (!mounted) return;
-      setState(() {
-        _loading = false;
-        if (e.status == 429) {
-          // Server is busy. Keep the messages on screen and wait longer.
-          _slow = true;
-        } else if (_msgs.isEmpty) {
-          // Only show the error screen when there is nothing else to show.
-          _error = e.message;
-        }
-      });
+      if (e.status == 429) {
+        // Server is busy. Keep _loading as it is, so an empty chat stays on the spinner
+        // with "Reconnecting…" instead of showing "Say hello". Messages already on screen stay.
+        setState(() => _slow = true);
+      } else {
+        setState(() {
+          _loading = false;
+          if (_msgs.isEmpty) _error = e.message;
+        });
+      }
       _delay = _backoff();
       _schedule();
     } finally {
@@ -406,7 +406,15 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
         child: Column(children: [
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      const CircularProgressIndicator(),
+                      if (_slow) ...[
+                        const SizedBox(height: 12),
+                        Text('Reconnecting…', style: TextStyle(color: Brand.warn, fontWeight: FontWeight.w600)),
+                      ],
+                    ]),
+                  )
                 : (_error != null && _msgs.isEmpty)
                     ? ErrorView(message: _error!, onRetry: _retry)
                     : _msgs.isEmpty
@@ -431,7 +439,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(12),
-              color: Brand.warn.withOpacity(0.12),
+              color: Brand.warn.withValues(alpha: 0.12),
               child: const Text('You can no longer message this person.', textAlign: TextAlign.center),
             )
           else ...[
@@ -440,7 +448,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
                 margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
                 padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
                 decoration: BoxDecoration(
-                  color: Brand.teal.withOpacity(0.10),
+                  color: Brand.teal.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(12),
                   border: Border(left: BorderSide(color: Brand.teal, width: 3)),
                 ),
@@ -528,7 +536,7 @@ class _Bubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final deleted = m['deleted'] == true;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final bg = mine ? Brand.teal.withOpacity(dark ? 0.85 : 0.9) : (dark ? Brand.skin.panel2 : const Color(0xFFE6ECF8));
+    final bg = mine ? Brand.teal.withValues(alpha: dark ? 0.85 : 0.9) : (dark ? Brand.skin.panel2 : const Color(0xFFE6ECF8));
     final fg = mine ? const Color(0xFF03140F) : Theme.of(context).colorScheme.onSurface;
     final reply = m['reply'] as Map<String, dynamic>?;
     final reactions = (m['reactions'] as Map<String, dynamic>?) ?? <String, dynamic>{};
@@ -555,9 +563,9 @@ class _Bubble extends StatelessWidget {
                 margin: const EdgeInsets.only(bottom: 6),
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
                 decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.12),
+                  color: Colors.black.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border(left: BorderSide(color: fg.withOpacity(0.6), width: 3)),
+                  border: Border(left: BorderSide(color: fg.withValues(alpha: 0.6), width: 3)),
                 ),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${reply['name']}', style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 12)),
@@ -570,10 +578,10 @@ class _Bubble extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(shortTime(m['at'] as String?), style: TextStyle(color: fg.withOpacity(0.65), fontSize: 11)),
+              Text(shortTime(m['at'] as String?), style: TextStyle(color: fg.withValues(alpha: 0.65), fontSize: 11)),
               if (mine && !deleted) ...[
                 const SizedBox(width: 4),
-                Icon(m['read'] == true ? Icons.done_all : Icons.done, size: 14, color: fg.withOpacity(0.75)),
+                Icon(m['read'] == true ? Icons.done_all : Icons.done, size: 14, color: fg.withValues(alpha: 0.75)),
               ],
             ]),
             if (reactions.isNotEmpty && !deleted)
@@ -584,7 +592,7 @@ class _Bubble extends StatelessWidget {
                     child: Container(
                       margin: const EdgeInsets.only(top: 4),
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: Colors.black.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
+                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
                       child: Text('${e.key} ${e.value}', style: TextStyle(color: fg, fontSize: 12)),
                     ),
                   ),
