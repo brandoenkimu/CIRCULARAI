@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
+from django.db.models.functions import Coalesce
 from django.core.cache import cache
 from django.utils import timezone
 from django.http import Http404, JsonResponse
@@ -33,9 +34,10 @@ def _mark_seen(conv, me):
     Called whenever this user's chat is loaded. The read time is set only the first time.
     """
     now = timezone.now()
-    others = conv.messages.exclude(sender=me)
-    others.filter(delivered=False).update(delivered=True)
-    others.filter(read=False).update(read=True, read_at=now)
+    # one UPDATE instead of two: only rows that still need a tick are touched
+    conv.messages.exclude(sender=me).filter(Q(delivered=False) | Q(read=False)).update(
+        delivered=True, read=True, read_at=Coalesce('read_at', now)
+    )
 
 
 def _state(messages_qs, me_id):

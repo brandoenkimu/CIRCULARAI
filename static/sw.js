@@ -1,9 +1,9 @@
 /* CircularAI service worker.
-   - Static files: cache-first.
+   - Images, fonts and vendor files: cache-first. Our own .js and .css: network-first, so an update is never hidden by an old copy.
    - Public pages only (home, impact, help, careers...): network-first with an offline fallback.
    - Signed-in pages, payments, chat, HR and APIs are NEVER cached, so nothing private stays on a shared device.
    - Receives web-push notifications and opens the right page when one is tapped. */
-const VERSION = 'ca-v2';
+const VERSION = 'ca-v3'; // bump when static files change shape: this clears every older cache
 const STATIC = VERSION + '-static';
 const PAGES = VERSION + '-pages';
 const PUBLIC_PAGES = /^\/($|how-it-works\/|impact\/|help\/|careers\/|privacy\/|terms\/|offline\/)/;
@@ -37,17 +37,17 @@ self.addEventListener('fetch', (event) => {
     return;
 
   if (url.pathname.startsWith('/static/')) {
+    const ours = /\.(js|css)$/.test(url.pathname) && !url.pathname.startsWith('/static/vendor/');
     event.respondWith(
-      caches.open(STATIC).then((cache) =>
-        cache.match(request).then(
-          (hit) =>
-            hit ||
-            fetch(request).then((response) => {
-              if (response.ok) cache.put(request, response.clone());
-              return response;
-            }),
-        ),
-      ),
+      caches.open(STATIC).then((cache) => {
+        const fromNetwork = () =>
+          fetch(request).then((response) => {
+            if (response.ok) cache.put(request, response.clone());
+            return response;
+          });
+        if (ours) return fromNetwork().catch(() => cache.match(request));
+        return cache.match(request).then((hit) => hit || fromNetwork());
+      }),
     );
     return;
   }

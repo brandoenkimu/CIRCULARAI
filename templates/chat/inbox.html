@@ -4,7 +4,7 @@
 {% block title %}Messages{% endblock %}
 
 {% block head %}
-  <link rel="stylesheet" href="{% static 'css/chat.css' %}">
+  <link rel="stylesheet" href="{% static 'css/chat.css' %}?v=20261201">
 {% endblock %}
 
 {% block content %}
@@ -155,6 +155,6 @@
          data-peer="{{ active.peer.name }}"
          data-allowed="{% if active.allowed %}1{% else %}0{% endif %}"
          hidden></div>
-    <script src="{% static 'js/chat.js' %}"></script>
+    <script src="{% static 'js/chat.js' %}?v=20261201"></script>
   {% endif %}
 {% endblock %}

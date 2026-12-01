@@ -44,7 +44,10 @@
   let timer = null;
   let busy = false;
   let failures = 0;
-  let delay = 2500;
+  let delay = 2000;
+  let activeUntil = 0; // after sending or receiving, poll faster for a while
+  const FAST = 1200;
+  const IDLE = 2500;
   let lastPing = 0;
   let toastTimer = null;
 
@@ -258,7 +261,11 @@
     busy = true;
     const stick = nearBottom();
     try {
-      const r = await fetch(`/chat/${CID}/poll/?after=${after}`, { credentials: 'same-origin' });
+      const r = await fetch(`/chat/${CID}/poll/?after=${after}`, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(12000),
+      });
       if (r.status === 429) throw Object.assign(new Error('slow'), { code: 429 });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const j = await r.json();
@@ -266,25 +273,30 @@
       fresh.forEach(appendMessage);
       applyState(j.state);
       setPeer(j.peer);
+      if (fresh.length) activeUntil = Date.now() + 20000;
       if (fresh.length && stick) scrollToBottom();
       if (fresh.some((m) => m.uid !== ME)) window.CA?.sound?.('message');
       failures = 0;
-      delay = 2500;
+      delay = Date.now() < activeUntil ? FAST : IDLE;
       setConn('live', 'live');
     } catch (err) {
       failures += 1;
       if (err.code === 429) {
-        delay = Math.min(30000, Math.max(6000, delay * 2));
+        delay = Math.min(15000, Math.max(5000, delay * 2));
         setConn('busy', 'slow down');
       } else {
-        delay = Math.min(30000, 2500 * 2 ** Math.min(failures, 4));
-        setConn('reconnecting', 'reconnecting');
+        // a single failed request is normal on mobile data: retry quickly and only say
+        // "reconnecting" after the second miss in a row
+        delay = Math.min(8000, 1500 * failures);
+        if (failures >= 2) setConn('reconnecting', 'reconnecting');
       }
     } finally {
       busy = false;
       schedule(delay);
     }
   }
+
+  addEventListener('online', refresh);
 
   /* ---------- reply, copy, delete, info ---------- */
   function startReply(id) {
@@ -506,6 +518,8 @@
         emojiBtn.setAttribute('aria-expanded', 'false');
         appendMessage(m);
         scrollToBottom();
+        activeUntil = Date.now() + 20000;
+        schedule(FAST);
       } catch {
         toast('Connection problem. Your message was not sent.');
       } finally {
