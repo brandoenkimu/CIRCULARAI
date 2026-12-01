@@ -449,7 +449,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Message info', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
             const SizedBox(height: 12),
-            _infoRow(Icons.check, 'Sent', shortTime(m['at'] as String?), muted),
+            _infoRow(Icons.check, 'Sent', _stampFull(m['at'] as String?), muted),
             _infoRow(
               Icons.done_all,
               'Delivered',
@@ -460,7 +460,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
             _infoRow(
               Icons.done_all,
               'Read',
-              read ? (readAt != null ? shortTime(readAt) : 'Yes') : 'Not read yet',
+              read ? (readAt != null ? _stampFull(readAt) : 'Yes') : 'Not read yet',
               muted,
               color: read ? _readTick : muted,
             ),
@@ -534,13 +534,19 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
                             controller: _scroll,
                             padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                             itemCount: _msgs.length,
-                            itemBuilder: (context, i) => _Bubble(
-                              m: _msgs[i],
-                              mine: _msgs[i]['uid'] == me,
-                              onLong: () => _menu(_msgs[i]),
-                              onReact: (e) => _react(_msgs[i], e),
-                              onTicks: () => _showInfo(_msgs[i]),
-                            ),
+                            itemBuilder: (context, i) {
+                              final bubble = _Bubble(
+                                m: _msgs[i],
+                                mine: _msgs[i]['uid'] == me,
+                                onLong: () => _menu(_msgs[i]),
+                                onReact: (e) => _react(_msgs[i], e),
+                                onTicks: () => _showInfo(_msgs[i]),
+                              );
+                              final day = _dayLabel(_msgs[i]['at'] as String?);
+                              final newDay = i == 0 || day != _dayLabel(_msgs[i - 1]['at'] as String?);
+                              if (!newDay) return bubble;
+                              return Column(children: [_DayChip(day), bubble]);
+                            },
                           ),
           ),
           if (!_allowed)
@@ -638,6 +644,49 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
   }
 }
 
+const _monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/// "1 Dec, 12:31" (the year is added only for earlier years).
+String _stamp(String? iso) {
+  final d = DateTime.tryParse(iso ?? '')?.toLocal();
+  if (d == null) return '';
+  final year = d.year == DateTime.now().year ? '' : ' ${d.year}';
+  return '${d.day} ${_monthNames[d.month - 1]}$year, ${two(d.hour)}:${two(d.minute)}';
+}
+
+/// "1 Dec 2026, 12:31:05" for the message-info sheet.
+String _stampFull(String? iso) {
+  final d = DateTime.tryParse(iso ?? '')?.toLocal();
+  if (d == null) return '';
+  return '${d.day} ${_monthNames[d.month - 1]} ${d.year}, ${two(d.hour)}:${two(d.minute)}:${two(d.second)}';
+}
+
+/// "Today", "Yesterday" or "28 Nov 2026": the divider shown above the first message of each day.
+String _dayLabel(String? iso) {
+  final d = DateTime.tryParse(iso ?? '')?.toLocal();
+  if (d == null) return '';
+  final now = DateTime.now();
+  final diff = DateTime(now.year, now.month, now.day).difference(DateTime(d.year, d.month, d.day)).inDays;
+  if (diff == 0) return 'Today';
+  if (diff == 1) return 'Yesterday';
+  return '${d.day} ${_monthNames[d.month - 1]} ${d.year}';
+}
+
+class _DayChip extends StatelessWidget {
+  final String label;
+  const _DayChip(this.label);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(color: Brand.skin.panel2, borderRadius: BorderRadius.circular(99)),
+          child: Text(label, style: TextStyle(color: mutedOf(context), fontSize: 12, fontWeight: FontWeight.w700)),
+        ),
+      );
+}
+
 class _Bubble extends StatelessWidget {
   final Map<String, dynamic> m;
   final bool mine;
@@ -706,7 +755,7 @@ class _Bubble extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(shortTime(m['at'] as String?), style: TextStyle(color: fg.withValues(alpha: 0.65), fontSize: 11)),
+              Text(_stamp(m['at'] as String?), style: TextStyle(color: fg.withValues(alpha: 0.65), fontSize: 11)),
               if (mine && !deleted) ...[
                 const SizedBox(width: 4),
                 GestureDetector(
