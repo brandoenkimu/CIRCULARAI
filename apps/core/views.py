@@ -1,16 +1,18 @@
 """Landing, role dashboards, notifications and the admin console (overview, users, audit, errors, health, analytics, warehouse, mining)."""
 
 import csv, shutil, time
+from datetime import date, timedelta
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db import connection
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.db.models.functions import TruncDate
 from django.http import HttpResponse, JsonResponse
 from apps.payments.models import Transaction
 from .series import weekly
-from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -21,11 +23,13 @@ from apps.marketplace.models import Listing, Order, Material
 from apps.marketplace.matching import score
 from apps.ml.models import ModelVersion, ScanRecord
 from . import analytics
-from .audit import audit, broadcast, kind_of, verify_chain
+from .audit import audit, broadcast, kind_of, verify_chain, verify_chain_cached
 from .models import AuditLog, ErrorEvent, Notification, WarehouseFact
 from .permissions import role_required
 
 U = get_user_model()
+
+PAGE_SIZE = 50  # audit log rows per page
 
 
 def home(request):
@@ -385,11 +389,11 @@ def admin_system(request):
             f'attachment; filename="circularai-backup-{timezone.now():%Y%m%d-%H%M}.json.gz"'
         )
         return r
-    from django.db import connection
     from apps.payments import daraja
     from apps.core import sms
     from django.conf import settings
 
+    chain_ok = verify_chain_cached()[0]
     checks = [
         ('Database', connection.vendor, True),
         (
@@ -422,7 +426,7 @@ def admin_system(request):
             'ON (turn off in production)' if settings.DEBUG else 'off',
             not settings.DEBUG,
         ),
-        ('Audit chain', 'intact' if verify_chain()[0] else 'BROKEN', verify_chain()[0]),
+        ('Audit chain', 'intact' if chain_ok else 'BROKEN', chain_ok),
         (
             'Open errors',
             str(ErrorEvent.objects.filter(status='open').count()),
@@ -432,17 +436,35 @@ def admin_system(request):
     return render(request, 'console/system.html', {'checks': checks})
 
 
+def _day(value):
+    """Parse a YYYY-MM-DD value from the filter form. Returns None when empty or invalid."""
+    try:
+        return date.fromisoformat(value or '')
+    except ValueError:
+        return None
+
+
 @role_required('admin')
 def admin_audit(request):
-    ok, bad = verify_chain()
+    ok, bad = verify_chain_cached()
     q = request.GET.get('q', '').strip()
+    day_from = _day(request.GET.get('from'))
+    day_to = _day(request.GET.get('to'))
+
     qs = AuditLog.objects.all()
     if q:
-        qs = (
-            qs.filter(action__icontains=q)
-            | qs.filter(actor__icontains=q)
-            | qs.filter(detail__icontains=q)
-        )
+        qs = qs.filter(Q(action__icontains=q) | Q(actor__icontains=q) | Q(detail__icontains=q))
+    if day_from:
+        qs = qs.filter(created__date__gte=day_from)
+    if day_to:
+        qs = qs.filter(created__date__lte=day_to)
+
+    # Current filters as a query string, so the page links and CSV keep the same search.
+    params = request.GET.copy()
+    params.pop('page', None)
+    params.pop('csv', None)
+    qstr = params.urlencode()
+
     if request.GET.get('csv'):
         r = HttpResponse(content_type='text/csv')
         r['Content-Disposition'] = 'attachment; filename=audit.csv'
@@ -453,10 +475,29 @@ def admin_audit(request):
                 [a.id, a.created.isoformat(), a.actor, a.role, a.action, a.detail, a.ip, a.hash]
             )
         return r
+
+    paginator = Paginator(qs, PAGE_SIZE)
+    page = paginator.get_page(request.GET.get('page'))
+    today = timezone.localdate()
     return render(
         request,
         'console/audit.html',
-        {'rows': qs[:200], 'ok': ok, 'bad': bad, 'q': q, 'total': AuditLog.objects.count()},
+        {
+            'page': page,
+            'rows': page.object_list,
+            'ok': ok,
+            'bad': bad,
+            'q': q,
+            'total': AuditLog.objects.count(),
+            'matched': paginator.count,
+            'filtered': bool(q or day_from or day_to),
+            'date_from': day_from.isoformat() if day_from else '',
+            'date_to': day_to.isoformat() if day_to else '',
+            'today': today.isoformat(),
+            'week_ago': (today - timedelta(days=6)).isoformat(),
+            'month_ago': (today - timedelta(days=29)).isoformat(),
+            'qstr': qstr,
+        },
     )
 
 
@@ -511,7 +552,7 @@ def admin_health(request):
     checks.append(
         ('Disk', 'ok' if d.free / d.total > 0.1 else 'warn', f'{d.free / 1e9:.1f} GB free')
     )
-    ok, bad = verify_chain()
+    ok, bad = verify_chain_cached()
     checks.append(('Audit chain', 'ok' if ok else 'bad', 'Intact' if ok else f'Broken at #{bad}'))
     n = ErrorEvent.objects.filter(status='open').count()
     checks.append(('Open errors', 'ok' if n == 0 else 'warn', f'{n} unresolved'))

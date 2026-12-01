@@ -3,12 +3,105 @@
 {% block content %}
   <div class="eyebrow">Governance</div>
   <h1 class="h2 mb-3">Audit logs</h1>
-  <div class="alert {% if ok %}alert-success{% else %}alert-danger{% endif %} py-2 small">{% if ok %}Hash chain verified: {{ total }} entries, none altered.{% else %}Hash chain broken at entry #{{ bad }}: the log was modified.{% endif %}</div>
-  <form class="d-flex gap-2 mb-3">
-    <input class="form-control"
-           name="q"
-           value="{{ q }}"
-           placeholder="Filter by action, actor or detail"><button class="btn btn-accent">Filter</button><a class="btn btn-soft" href="?csv=1&q={{ q }}">CSV</a>
+
+  <div class="alert {% if ok %}alert-success{% else %}alert-danger{% endif %} py-2 small mb-3">
+    {% if ok %}Hash chain verified: {{ total }} entries, none altered.{% else %}Hash chain broken at entry #{{ bad }}: the log was modified.{% endif %}
+  </div>
+
+  <form method="get" class="card mb-3" role="search">
+    <div class="card-body">
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-lg-4">
+          <label class="form-label small text-secondary mb-1" for="audit-q">Search</label>
+          <input class="form-control" id="audit-q" name="q" value="{{ q }}" placeholder="Action, actor or detail">
+        </div>
+        <div class="col-6 col-lg-2">
+          <label class="form-label small text-secondary mb-1" for="audit-from">From</label>
+          <input type="date" class="form-control" id="audit-from" name="from" value="{{ date_from }}">
+        </div>
+        <div class="col-6 col-lg-2">
+          <label class="form-label small text-secondary mb-1" for="audit-to">To</label>
+          <input type="date" class="form-control" id="audit-to" name="to" value="{{ date_to }}">
+        </div>
+        <div class="col-12 col-lg-4 d-flex gap-2">
+          <button type="submit" class="btn btn-accent flex-grow-1">Apply</button>
+          <a class="btn btn-soft" href="?">Clear</a>
+          <a class="btn btn-soft" href="?{{ qstr }}&amp;csv=1">CSV</a>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center gap-2 mt-2 small">
+        <span class="text-secondary">Quick range:</span>
+        <a class="chipb" href="?from={{ today }}&amp;to={{ today }}">Today</a>
+        <a class="chipb" href="?from={{ week_ago }}&amp;to={{ today }}">Last 7 days</a>
+        <a class="chipb" href="?from={{ month_ago }}&amp;to={{ today }}">Last 30 days</a>
+      </div>
+    </div>
   </form>
-  <div class="card"><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Detail</th><th>IP</th><th>Hash</th></tr></thead><tbody>{% for a in rows %}<tr><td class="text-nowrap">{{ a.created|date:"d M H:i:s" }}</td><td>{{ a.actor }}</td><td class="mono">{{ a.action }}</td><td>{{ a.detail }}</td><td>{{ a.ip }}</td><td class="mono text-secondary">{{ a.hash|slice:":8" }}</td></tr>{% endfor %}</tbody></table></div></div>
+
+  <div class="d-flex justify-content-between small text-secondary mb-2">
+    <span>
+      {% if filtered %}{{ matched }} matching of {{ total }} entries{% else %}{{ total }} entries{% endif %}
+    </span>
+    <span>Newest first</span>
+  </div>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Actor</th>
+            <th>Action</th>
+            <th>Detail</th>
+            <th>IP</th>
+            <th>Hash</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in rows %}
+            <tr>
+              <td class="text-nowrap">{{ a.created|date:"d M Y H:i:s" }}</td>
+              <td>{{ a.actor }}</td>
+              <td class="mono">{{ a.action }}</td>
+              <td>{{ a.detail }}</td>
+              <td class="text-nowrap">{{ a.ip|default_if_none:"" }}</td>
+              <td class="mono text-secondary">{{ a.hash|slice:":8" }}</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6" class="text-center text-secondary py-4">No entries match these filters.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if page.paginator.num_pages > 1 %}
+    <nav class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3"
+         aria-label="Audit log pages">
+      <span class="small text-secondary">
+        Page {{ page.number }} of {{ page.paginator.num_pages }}, showing {{ page.start_index }} to {{ page.end_index }}
+      </span>
+      <div class="d-flex gap-2">
+        {% if page.has_previous %}
+          <a class="btn btn-sm btn-soft" href="?{{ qstr }}&amp;page=1">« Newest</a>
+          <a class="btn btn-sm btn-soft" href="?{{ qstr }}&amp;page={{ page.previous_page_number }}">‹ Newer</a>
+        {% else %}
+          <span class="btn btn-sm btn-soft disabled" aria-disabled="true">« Newest</span>
+          <span class="btn btn-sm btn-soft disabled" aria-disabled="true">‹ Newer</span>
+        {% endif %}
+
+        {% if page.has_next %}
+          <a class="btn btn-sm btn-soft" href="?{{ qstr }}&amp;page={{ page.next_page_number }}">Older ›</a>
+          <a class="btn btn-sm btn-soft" href="?{{ qstr }}&amp;page={{ page.paginator.num_pages }}">Oldest »</a>
+        {% else %}
+          <span class="btn btn-sm btn-soft disabled" aria-disabled="true">Older ›</span>
+          <span class="btn btn-sm btn-soft disabled" aria-disabled="true">Oldest »</span>
+        {% endif %}
+      </div>
+    </nav>
+  {% endif %}
 {% endblock %}

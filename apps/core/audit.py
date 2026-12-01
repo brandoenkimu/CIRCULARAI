@@ -1,7 +1,12 @@
 """audit(request, action, detail) appends to a hash-chained log; verify_chain() detects edits."""
 
+from django.core.cache import cache
 from django.db import transaction
 from .models import AuditLog
+
+CHAIN_CACHE_KEY = 'audit-chain-result'
+CHAIN_CACHE_SECONDS = 300
+BATCH = 2000
 
 
 def _ip(request):
@@ -36,13 +41,26 @@ def audit(request, action, detail='', user=None):
 
 
 def verify_chain():
-    """Returns (ok, first_bad_id). Recomputes every hash in order."""
-    prev = ''
-    for a in AuditLog.objects.order_by('id'):
-        if a.prev_hash != prev or a.compute() != a.hash:
-            return False, a.id
-        prev = a.hash
-    return True, None
+    """Returns (ok, first_bad_id). Recomputes every hash in order, in batches so memory stays flat."""
+    prev, last_id = '', 0
+    while True:
+        batch = list(AuditLog.objects.filter(id__gt=last_id).order_by('id')[:BATCH])
+        if not batch:
+            return True, None
+        for a in batch:
+            if a.prev_hash != prev or a.compute() != a.hash:
+                return False, a.id
+            prev = a.hash
+        last_id = batch[-1].id
+
+
+def verify_chain_cached():
+    """Same answer as verify_chain(), reused for a few minutes so page loads stay fast."""
+    result = cache.get(CHAIN_CACHE_KEY)
+    if result is None:
+        result = verify_chain()
+        cache.set(CHAIN_CACHE_KEY, result, CHAIN_CACHE_SECONDS)
+    return result
 
 
 KINDS = [
