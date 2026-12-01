@@ -45,3 +45,4 @@ desktop.ini
 
 # ---- Node / tooling ----
 node_modules/
+mobile/android/app/google-services.json
