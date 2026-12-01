@@ -29,6 +29,7 @@ class _Tool {
 final Map<String, _Tool> _tools = {
   'overview': _Tool('Overview', 'Numbers and latest actions', Icons.dashboard_outlined, 'Administration', () => const AdminOverviewScreen()),
   'users': _Tool('Users', 'Invite, suspend, change roles', Icons.group_outlined, 'Administration', () => const AdminUsersScreen()),
+  'announce': _Tool('Send an update', 'Notify everyone or one role', Icons.campaign_outlined, 'Administration', () => const AnnounceScreen()),
   'payments': _Tool('Payments', 'Payouts and transactions', Icons.account_balance_wallet_outlined, 'Administration', () => const AdminPaymentsScreen()),
   'firms': _Tool('Firms', 'Verify manufacturers', Icons.factory_outlined, 'Administration', () => const AdminFirmsScreen()),
   'dispatch': _Tool('Dispatch', 'Assign pickups to collectors', Icons.local_shipping_outlined, 'Administration', () => const DispatchScreen()),

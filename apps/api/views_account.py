@@ -232,7 +232,12 @@ def notifications(request):
 
 @endpoint('POST', staff='any')
 def notifications_read(request):
-    request.user.notifications.filter(read=False).update(read=True)
+    """Mark one notification (body {"id": n}) or, with no id, all of them as read."""
+    rows = request.user.notifications.filter(read=False)
+    one = str(data(request).get('id', '')).strip()
+    if one.isdigit():
+        rows = rows.filter(pk=int(one))
+    rows.update(read=True)
     return JsonResponse({'ok': True})
 
 

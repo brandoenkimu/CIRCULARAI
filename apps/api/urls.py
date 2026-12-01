@@ -95,6 +95,7 @@ urlpatterns = [
     path('staff/users/invite/', s.user_invite),
     path('staff/users/<int:pk>/', s.user_update),
     path('staff/users/<int:pk>/reset/', s.user_reset),
+    path('staff/announce/', s.announce),
     path('staff/audit/', s.audit_log),
     path('staff/errors/', s.errors),
     path('staff/health/', s.health),

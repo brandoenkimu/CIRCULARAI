@@ -688,3 +688,102 @@ class AdminModelsScreen extends StatelessWidget {
     );
   }
 }
+
+
+// ------------------------------------------------------------------ send an update
+/// Admin writes a platform update. It reaches the notification list, web push, WhatsApp (for people who
+/// turned it on) and the phone alert of everyone chosen.
+class AnnounceScreen extends StatefulWidget {
+  const AnnounceScreen({super.key});
+
+  @override
+  State<AnnounceScreen> createState() => _AnnounceScreenState();
+}
+
+class _AnnounceScreenState extends State<AnnounceScreen> {
+  final _title = TextEditingController();
+  final _body = TextEditingController();
+  final _link = TextEditingController();
+  String _who = 'all';
+  bool _busy = false;
+  int _key = 0;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _body.dispose();
+    _link.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send(List<MapEntry<String, String>> audiences) async {
+    final s = ses(context);
+    final who = audiences.firstWhere((e) => e.key == _who, orElse: () => audiences.first).value;
+    final ok = await confirm(context, 'Send update?', 'Send "${_title.text.trim()}" to $who now? This cannot be undone.', action: 'Send');
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    final r = await guard(
+        context,
+        () => s.api.post('staff/announce/',
+            body: {'title': _title.text, 'body': _body.text, 'link': _link.text.trim(), 'audience': _who}));
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (r != null) {
+      toast(context, 'Sent to ${r['sent']} people.');
+      _title.clear();
+      _body.clear();
+      _link.clear();
+      setState(() => _key++);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ses(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Send an update')),
+      body: SafeArea(
+        child: Loader(
+          key: ValueKey(_key),
+          load: () => s.api.get('staff/announce/'),
+          builder: (context, d, reload) {
+            final audiences = <MapEntry<String, String>>[
+              const MapEntry('all', 'Everyone'),
+              for (final r in (d['roles'] as List? ?? const [])) MapEntry('${(r as Map)['value']}', '${r['label']}s only'),
+            ];
+            final items = (d['items'] as List? ?? const []).cast<Map>();
+            return ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 8, 16, 30), children: [
+              Panel(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  ChoiceField(label: 'Send to', value: _who, options: audiences, onChanged: (v) => setState(() => _who = v)),
+                  const SizedBox(height: 12),
+                  TextField(controller: _title, maxLength: 120, decoration: const InputDecoration(labelText: 'Title', hintText: 'New feature: live tracking')),
+                  const SizedBox(height: 4),
+                  TextField(controller: _body, maxLength: 300, minLines: 3, maxLines: 5, decoration: const InputDecoration(labelText: 'Message')),
+                  const SizedBox(height: 4),
+                  TextField(controller: _link, decoration: const InputDecoration(labelText: 'Page to open (optional)', hintText: '/marketplace/')),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: _busy ? null : () => _send(audiences),
+                    icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.campaign_outlined),
+                    label: const Text('Send update'),
+                  ),
+                ]),
+              ),
+              const Section('Recently sent'),
+              if (items.isEmpty) Text('Nothing sent yet.', style: TextStyle(color: mutedOf(context))),
+              for (final a in items)
+                Panel(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${a['text']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Text('${a['by']} · ${dateTime(a['at'] as String?)}', style: TextStyle(color: mutedOf(context), fontSize: 12)),
+                  ]),
+                ),
+            ]);
+          },
+        ),
+      ),
+    );
+  }
+}

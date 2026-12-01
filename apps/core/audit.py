@@ -45,11 +45,32 @@ def verify_chain():
     return True, None
 
 
-def notify(user, title, body='', url=''):
-    """Store a notification and push it to the user's open browser tabs over WebSocket."""
-    from .models import Notification
+KINDS = [
+    ('/chat/', 'message'),
+    ('/product-orders/', 'order'),
+    ('/orders/', 'order'),
+    ('/marketplace/', 'order'),
+    ('/pickups/', 'pickup'),
+    ('/wallet/', 'payment'),
+    ('/payments/', 'payment'),
+    ('/tickets/', 'ticket'),
+    ('/console/disputes/', 'dispute'),
+    ('/hr/', 'staff'),
+    ('/staff/', 'staff'),
+    ('/console/', 'admin'),
+]
 
-    n = Notification.objects.create(user=user, title=title, body=body, url=url)
+
+def kind_of(url):
+    """What a notification is about, worked out from the page it opens. No link means a system update."""
+    for prefix, kind in KINDS:
+        if (url or '').startswith(prefix):
+            return kind
+    return 'system'
+
+
+def _deliver(user, title, body, url, sms=True):
+    """Every channel except the database row: live tab, SMS, web push, WhatsApp and phone push."""
     try:
         from asgiref.sync import async_to_sync
         from channels.layers import get_channel_layer
@@ -60,16 +81,17 @@ def notify(user, title, body='', url=''):
         )
     except Exception:
         pass
-    try:
-        from . import sms
+    if sms:
+        try:
+            from . import sms as sms_mod
 
-        sms.send(user, f'{title}. {body}'.strip())
-    except Exception:
-        pass
+            sms_mod.send(user, f'{title}. {body}'.strip())
+        except Exception:
+            pass
     try:
         from . import push
 
-        push.send_push(user, title, body, url or '/')
+        push.send_push(user, title, body, url or '/notifications/')
         push.send_whatsapp(user, f'{title}. {body}'.strip())
     except Exception:
         pass
@@ -79,4 +101,30 @@ def notify(user, title, body='', url=''):
         fcm.send(user, title, body, url)
     except Exception:
         pass
+
+
+def notify(user, title, body='', url=''):
+    """Store a notification and send it on every channel the user has (tab, SMS, push, WhatsApp, phone)."""
+    from .models import Notification
+
+    n = Notification.objects.create(user=user, title=title, body=body, url=url)
+    _deliver(user, title, body, url)
     return n
+
+
+def broadcast(users, title, body='', url='', seconds=20):
+    """An admin update to many people. One bulk insert for the in-app list, then push / WhatsApp / phone
+    alerts for as long as `seconds` allow (no SMS, to keep costs down). Returns how many were reached."""
+    import time
+    from .models import Notification
+
+    users = list(users)
+    Notification.objects.bulk_create(
+        [Notification(user=u, title=title[:120], body=body[:300], url=url[:200]) for u in users]
+    )
+    stop = time.monotonic() + seconds
+    for u in users:
+        if time.monotonic() > stop:
+            break
+        _deliver(u, title, body, url, sms=False)
+    return len(users)

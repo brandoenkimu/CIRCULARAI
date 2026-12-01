@@ -1,7 +1,39 @@
 {% extends "app.html" %}
 {% block title %}Notifications{% endblock %}
+{% block head %}
+<style>
+  .nt{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-bottom:1px solid var(--bs-border-color);text-decoration:none;color:inherit}
+  .nt:last-child{border-bottom:0}.nt:hover{background:var(--bs-tertiary-bg)}
+  .nt.unread{background:color-mix(in srgb,var(--bs-primary,#17c3b2) 9%,transparent)}
+  .nt-ic{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-size:20px;background:var(--bs-secondary-bg)}
+  .nt-ic.message{background:#25d36633}.nt-ic.system{background:#f5b30033}.nt-ic.order,.nt-ic.payment{background:#2fa4e733}.nt-ic.pickup{background:#17c3b233}.nt-ic.dispute,.nt-ic.ticket{background:#ff6b6b33}
+  .nt-main{flex:1;min-width:0}.nt-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .nt-top b{font-size:.92rem}.nt-top time{font-size:.72rem;color:var(--bs-secondary-color);white-space:nowrap}
+  .nt-body{font-size:.85rem;color:var(--bs-secondary-color);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .nt-go{font-size:.72rem;color:var(--bs-primary,#17c3b2);margin-top:2px}
+  .nt-dot{width:9px;height:9px;border-radius:50%;background:#25d366;flex:none;align-self:center}
+  .nt-tag{font-size:.65rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:#f5b300;color:#000;border-radius:99px;padding:1px 7px;margin-left:6px}
+</style>
+{% endblock %}
 {% block content %}
-  <div class="d-flex justify-content-between align-items-end mb-3"><h1 class="h2 mb-0">Notifications</h1><form method="post">{% csrf_token %}<button class="btn btn-soft btn-sm">Mark all read</button></form></div>
-  <div class="card">{% for n in items %}<a class="d-block p-3 border-bottom text-decoration-none {% if not n.read %}bg-body-secondary{% endif %}"
-                                           href="{{ n.url|default:'#' }}"><b class="small">{{ n.title }}</b><div class="xs text-secondary">{{ n.body }} · {{ n.created|timesince }} ago</div></a>{% empty %}<div class="p-4 text-secondary small">Nothing yet.</div>{% endfor %}</div>
+  <div class="d-flex justify-content-between align-items-end mb-3">
+    <div><div class="eyebrow">Inbox</div><h1 class="h2 mb-0">Notifications</h1></div>
+    <form method="post">{% csrf_token %}<button class="btn btn-soft btn-sm">Mark all read</button></form>
+  </div>
+  <div class="card overflow-hidden">
+    {% for n in items %}
+      <a class="nt {% if not n.read %}unread{% endif %}" href="{% url 'notification-open' n.pk %}">
+        <span class="nt-ic {{ n.kind }}" aria-hidden="true">{% if n.kind == 'message' %}💬{% elif n.kind == 'order' %}🧾{% elif n.kind == 'pickup' %}🚚{% elif n.kind == 'payment' %}💰{% elif n.kind == 'ticket' %}🎧{% elif n.kind == 'dispute' %}⚖️{% elif n.kind == 'staff' or n.kind == 'admin' %}🛠️{% else %}📣{% endif %}</span>
+        <span class="nt-main">
+          <span class="nt-top"><b>{{ n.title }}{% if n.kind == 'system' %}<span class="nt-tag">Update</span>{% endif %}</b><time>{{ n.created|timesince }} ago</time></span>
+          <span class="nt-body d-block">{{ n.body }}</span>
+          {% if n.url %}<span class="nt-go d-block">
+            {% if n.kind == 'message' %}Open the conversation{% elif n.kind == 'order' %}View the order{% elif n.kind == 'pickup' %}View pickups{% elif n.kind == 'payment' %}Open wallet{% elif n.kind == 'ticket' %}Open tickets{% else %}Open{% endif %} →</span>{% endif %}
+        </span>
+        {% if not n.read %}<i class="nt-dot" aria-label="Unread"></i>{% endif %}
+      </a>
+    {% empty %}
+      <div class="p-4 text-secondary small">Nothing yet. Alerts about messages, orders, pickups and platform updates appear here.</div>
+    {% endfor %}
+  </div>
 {% endblock %}

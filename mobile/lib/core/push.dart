@@ -12,7 +12,13 @@ import 'session.dart';
 class PushService {
   static bool _ready = false;
   static String? _token;
-  static void Function(String title, String body)? onForeground;
+  static void Function(String title, String body, String url)? onForeground;
+
+  /// The person tapped a phone notification (app in the background).
+  static void Function(String url, String title)? onOpened;
+
+  /// A notification that started the app from closed; the app opens it once the person is signed in.
+  static Map<String, String>? pendingOpen;
 
   /// Call once at start-up.
   static Future<void> init() async {
@@ -23,8 +29,15 @@ class PushService {
       _ready = true;
       FirebaseMessaging.onMessage.listen((m) {
         final n = m.notification;
-        if (n != null) onForeground?.call(n.title ?? '', n.body ?? '');
+        if (n != null) onForeground?.call(n.title ?? '', n.body ?? '', '${m.data['url'] ?? ''}');
       });
+      FirebaseMessaging.onMessageOpenedApp.listen((m) {
+        onOpened?.call('${m.data['url'] ?? ''}', m.notification?.title ?? '');
+      });
+      final first = await FirebaseMessaging.instance.getInitialMessage();
+      if (first != null) {
+        pendingOpen = {'url': '${first.data['url'] ?? ''}', 'title': first.notification?.title ?? ''};
+      }
     } catch (_) {
       _ready = false;
     }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api.dart';
 import '../core/format.dart';
+import '../core/links.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import '../widgets/appearance.dart';
@@ -215,15 +216,59 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  @override
-  void initState() {
-    super.initState();
-    // opening the list counts as reading it (the dots stay visible until you leave)
+  int _key = 0;
+
+  String _day(String? iso) {
+    final d = DateTime.tryParse(iso ?? '')?.toLocal();
+    if (d == null) return '';
+    final now = DateTime.now();
+    final t = DateTime(now.year, now.month, now.day);
+    final that = DateTime(d.year, d.month, d.day);
+    final diff = t.difference(that).inDays;
+    if (diff == 0) return 'Today';
+    if (diff == 1) return 'Yesterday';
+    return shortTime(iso);
   }
 
-  @override
-  void dispose() {
-    super.dispose();
+  Future<void> _open(Map<String, dynamic> n) async {
+    final s = Session.of(context);
+    final url = (n['url'] as String?) ?? '';
+    final kind = (n['kind'] as String?) ?? kindOf(url);
+    if (n['read'] != true) {
+      setState(() => n['read'] = true);
+      try {
+        await s.api.post('notifications/read/', body: {'id': n['id']});
+        s.refreshCounts();
+      } on ApiException {
+        // the dot comes back on the next refresh; opening still works
+      }
+    }
+    if (!mounted) return;
+    final went = url.isNotEmpty && openLink(context, url: url, title: (n['title'] as String?) ?? '');
+    if (!went) _showDetail(n, kind);
+  }
+
+  void _showDetail(Map<String, dynamic> n, String kind) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(22, 4, 22, 28),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            CircleAvatar(radius: 22, backgroundColor: kindColor(kind).withOpacity(.18), child: Icon(kindIcon(kind), color: kindColor(kind))),
+            const SizedBox(width: 12),
+            Expanded(child: Text(kind == 'system' ? 'Platform update' : 'Notification', style: TextStyle(color: mutedOf(ctx), fontWeight: FontWeight.w700))),
+            Text(dateTime(n['created'] as String?), style: TextStyle(color: mutedOf(ctx), fontSize: 12)),
+          ]),
+          const SizedBox(height: 14),
+          Text(n['title'] as String, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          Text(n['body'] as String, style: const TextStyle(fontSize: 15, height: 1.45)),
+        ]),
+      ),
+    );
   }
 
   @override
@@ -238,6 +283,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               final r = await guard(context, () => s.api.post('notifications/read/'));
               if (r != null && context.mounted) {
                 s.refreshCounts();
+                setState(() => _key++);
                 toast(context, 'All marked as read.');
               }
             },
@@ -247,42 +293,102 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       ),
       body: SafeArea(
         child: Loader(
+          key: ValueKey(_key),
+          every: const Duration(seconds: 20),
           load: () => s.api.get('notifications/'),
           builder: (context, d, reload) {
             final items = ((d['items'] as List<dynamic>?) ?? <dynamic>[]).cast<Map<String, dynamic>>();
             if (items.isEmpty) {
-              return ListView(children: const [
+              return ListView(physics: const AlwaysScrollableScrollPhysics(), children: const [
                 SizedBox(height: 80),
-                EmptyState(icon: Icons.notifications_none, title: 'Nothing new', text: 'Alerts about orders, pickups and messages show up here.'),
+                EmptyState(icon: Icons.notifications_none, title: 'Nothing new', text: 'Messages, orders, pickups and platform updates show up here.'),
               ]);
             }
-            return ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, i) {
-                final n = items[i];
-                final unread = n['read'] != true;
-                return Panel(
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6, right: 12),
-                      child: Icon(Icons.circle, size: 10, color: unread ? Brand.teal : Colors.transparent),
-                    ),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(n['title'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
-                        if ((n['body'] as String).isNotEmpty) Text(n['body'] as String),
-                        const SizedBox(height: 4),
-                        Text(shortTime(n['created'] as String?), style: TextStyle(color: mutedOf(context), fontSize: 12)),
-                      ]),
-                    ),
-                  ]),
-                );
-              },
-            );
+            final rows = <Widget>[];
+            String last = '';
+            for (final n in items) {
+              final day = _day(n['created'] as String?);
+              if (day != last) {
+                last = day;
+                rows.add(Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+                  child: Text(day.toUpperCase(), style: TextStyle(color: mutedOf(context), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                ));
+              }
+              rows.add(_NoteRow(n: n, onTap: () => _open(n)));
+            }
+            return ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.only(bottom: 24), children: rows);
           },
         ),
+      ),
+    );
+  }
+}
+
+/// One row, laid out like a chat list: round icon, title and time on one line, preview below, green dot when unread.
+class _NoteRow extends StatelessWidget {
+  final Map<String, dynamic> n;
+  final VoidCallback onTap;
+  const _NoteRow({required this.n, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final url = (n['url'] as String?) ?? '';
+    final kind = (n['kind'] as String?) ?? kindOf(url);
+    final unread = n['read'] != true;
+    final color = kindColor(kind);
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        color: unread ? color.withOpacity(.07) : null,
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          CircleAvatar(radius: 24, backgroundColor: color.withOpacity(.18), child: Icon(kindIcon(kind), color: color, size: 24)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                  child: Text(n['title'] as String,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 15.5, fontWeight: unread ? FontWeight.w900 : FontWeight.w700)),
+                ),
+                const SizedBox(width: 8),
+                Text(shortTime(n['created'] as String?),
+                    style: TextStyle(fontSize: 11.5, color: unread ? const Color(0xFF25D366) : mutedOf(context), fontWeight: unread ? FontWeight.w800 : FontWeight.w500)),
+              ]),
+              const SizedBox(height: 2),
+              Row(children: [
+                if (kind == 'system')
+                  Container(
+                    margin: const EdgeInsets.only(right: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                    decoration: BoxDecoration(color: const Color(0xFFF5B300), borderRadius: BorderRadius.circular(99)),
+                    child: const Text('UPDATE', style: TextStyle(color: Colors.black, fontSize: 9.5, fontWeight: FontWeight.w900, letterSpacing: .5)),
+                  ),
+                Expanded(
+                  child: Text((n['body'] as String?)?.isNotEmpty == true ? n['body'] as String : kindAction(kind),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: unread ? null : mutedOf(context), height: 1.3)),
+                ),
+                if (unread)
+                  Container(
+                    margin: const EdgeInsets.only(left: 8),
+                    width: 11,
+                    height: 11,
+                    decoration: const BoxDecoration(color: Color(0xFF25D366), shape: BoxShape.circle),
+                  ),
+              ]),
+              if (url.isNotEmpty && kind != 'system')
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text('${kindAction(kind)}  ›', style: TextStyle(color: Brand.teal, fontSize: 12, fontWeight: FontWeight.w700)),
+                ),
+            ]),
+          ),
+        ]),
       ),
     );
   }

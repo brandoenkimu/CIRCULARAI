@@ -1,0 +1,33 @@
+{% extends "app.html" %}
+{% block title %}Send an update{% endblock %}
+{% block content %}
+  <div class="eyebrow">Admin</div>
+  <h1 class="h2 mb-3">Send an update</h1>
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <form method="post" class="card"><div class="card-body">
+        {% csrf_token %}
+        <p class="small text-secondary">Everyone chosen gets it in their notification list, as a browser push, as a phone alert in the app and, if they turned it on, on WhatsApp.</p>
+        <label class="form-label small">Send to</label>
+        <select class="form-select mb-3" name="audience">
+          <option value="all">Everyone</option>
+          {% for value, label in roles %}<option value="{{ value }}">{{ label }}s only</option>{% endfor %}
+        </select>
+        <label class="form-label small">Title</label>
+        <input class="form-control mb-3" name="title" maxlength="120" required placeholder="New feature: live pickup tracking">
+        <label class="form-label small">Message</label>
+        <textarea class="form-control mb-3" name="body" rows="4" maxlength="300" required placeholder="What changed and what people should do."></textarea>
+        <label class="form-label small">Page to open (optional)</label>
+        <input class="form-control mb-3" name="link" maxlength="200" placeholder="/marketplace/">
+        <button class="btn btn-accent">Send update</button>
+      </div></form>
+    </div>
+    <div class="col-lg-6">
+      <div class="card"><div class="card-body">
+        <h2 class="h6">Recently sent</h2>
+        {% for a in sent %}<div class="py-2 border-top small"><b>{{ a.detail }}</b><div class="xs text-secondary">{{ a.actor }} · {{ a.created|timesince }} ago</div></div>
+        {% empty %}<p class="small text-secondary mb-0">Nothing sent yet.</p>{% endfor %}
+      </div></div>
+    </div>
+  </div>
+{% endblock %}

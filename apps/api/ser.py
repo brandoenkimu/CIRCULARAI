@@ -1,6 +1,7 @@
 """Turn model objects into the small JSON shapes the mobile app reads."""
 
 from django.utils import timezone
+from apps.core.audit import kind_of
 from apps.marketplace.matching import point
 
 
@@ -139,6 +140,7 @@ def notification(n):
         'title': n.title,
         'body': n.body,
         'url': n.url,
+        'kind': kind_of(n.url),
         'read': n.read,
         'created': timezone.localtime(n.created).isoformat(),
     }

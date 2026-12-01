@@ -88,6 +88,8 @@
          href="{% url 'admin-overview' %}">{% icon 'home' %}{% tr 'Overview' %}</a>
       <a class="{% if p == 'admin-users' %}on{% endif %}"
          href="{% url 'admin-users' %}">{% icon 'users' %}Users and roles</a>
+      <a class="{% if p == 'admin-announce' %}on{% endif %}"
+         href="{% url 'admin-announce' %}">{% icon 'bell' %}Send an update</a>
       <a class="{% if p == 'admin-disputes' %}on{% endif %}"
          href="{% url 'admin-disputes' %}">{% icon 'alert' %}Disputes</a>
       <a class="{% if p == 'admin-system' %}on{% endif %}"

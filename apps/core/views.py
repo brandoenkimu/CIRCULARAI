@@ -21,7 +21,7 @@ from apps.marketplace.models import Listing, Order, Material
 from apps.marketplace.matching import score
 from apps.ml.models import ModelVersion, ScanRecord
 from . import analytics
-from .audit import audit, verify_chain
+from .audit import audit, broadcast, kind_of, verify_chain
 from .models import AuditLog, ErrorEvent, Notification, WarehouseFact
 from .permissions import role_required
 
@@ -183,11 +183,51 @@ def notifications(request):
     if request.method == 'POST':
         Notification.objects.filter(user=request.user, read=False).update(read=True)
         return redirect('notifications')
-    return render(
-        request,
-        'core/notifications.html',
-        {'items': Notification.objects.filter(user=request.user)[:60]},
-    )
+    items = list(Notification.objects.filter(user=request.user)[:60])
+    for n in items:
+        n.kind = kind_of(n.url)
+    return render(request, 'core/notifications.html', {'items': items})
+
+
+@login_required
+def notification_open(request, pk):
+    """Mark one notification read and go to the page it is about (a system update stays on the list)."""
+    n = get_object_or_404(Notification, pk=pk, user=request.user)
+    if not n.read:
+        n.read = True
+        n.save(update_fields=['read'])
+    if n.url.startswith('/') and not n.url.startswith('//'):
+        return redirect(n.url)
+    return redirect('notifications')
+
+
+@role_required('admin')
+def admin_announce(request):
+    """Admin sends a system update to everyone or to one role: in-app list, web push, WhatsApp and phone alert."""
+    roles = list(get_user_model()._meta.get_field('role').choices)
+    if request.method == 'POST':
+        title = request.POST.get('title', '').strip()[:120]
+        body = request.POST.get('body', '').strip()[:300]
+        link = request.POST.get('link', '').strip()[:200]
+        who = request.POST.get('audience', 'all')
+        if len(title) < 3 or not body:
+            messages.error(request, 'Write a title and a short message.')
+            return redirect('admin-announce')
+        if link and (not link.startswith('/') or link.startswith('//')):
+            messages.error(request, 'The link must be a page on this site, for example /marketplace/.')
+            return redirect('admin-announce')
+        users = get_user_model().objects.filter(is_active=True)
+        if who != 'all':
+            if who not in dict(roles):
+                messages.error(request, 'Choose who should receive it.')
+                return redirect('admin-announce')
+            users = users.filter(role=who)
+        n = broadcast(users, title, body, link)
+        audit(request, 'admin.announcement', f'{who}: {title} ({n} people)')
+        messages.success(request, f'Update sent to {n} people.')
+        return redirect('admin-announce')
+    sent = AuditLog.objects.filter(action='admin.announcement').order_by('-id')[:15]
+    return render(request, 'console/announce.html', {'roles': roles, 'sent': sent})
 
 
 @login_required

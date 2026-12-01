@@ -22,7 +22,7 @@ from apps.accounts.models import STAFF_ROLES, LoginAttempt
 from apps.accounts.recovery import mail_ok, send_invite
 from apps.chat.models import Ticket
 from apps.core import analytics
-from apps.core.audit import audit, notify, verify_chain
+from apps.core.audit import audit, broadcast, notify, verify_chain
 from apps.core.models import AuditLog, ErrorEvent, SurveyResponse, WarehouseFact
 from apps.firms.models import Firm
 from apps.logistics import dispatch
@@ -52,6 +52,7 @@ TOOLS = {
     'admin': [
         'overview',
         'users',
+        'announce',
         'hr_people',
         'hr_attendance',
         'hr_payroll',
@@ -773,6 +774,39 @@ def user_invite(request):
     return JsonResponse(
         {'user': _user_row(u), 'invited': bool(send_invite(u, request.user.name))}, status=201
     )
+
+
+@endpoint('GET', 'POST', staff=True, roles=('admin',), rate=('announce', 10, 3600))
+def announce(request):
+    """Admin system update: GET lists the last ones, POST sends one to everyone or to a single role."""
+    if request.method == 'GET':
+        rows = AuditLog.objects.filter(action='admin.announcement').order_by('-id')[:20]
+        return JsonResponse(
+            {
+                'items': [
+                    {'text': a.detail, 'by': a.actor, 'at': timezone.localtime(a.created).isoformat()}
+                    for a in rows
+                ],
+                'roles': [{'value': v, 'label': l} for v, l in U._meta.get_field('role').choices],
+            }
+        )
+    d = data(request)
+    title = str(d.get('title', '')).strip()[:120]
+    body = str(d.get('body', '')).strip()[:300]
+    link = str(d.get('link', '')).strip()[:200]
+    who = str(d.get('audience', 'all'))
+    if len(title) < 3 or not body:
+        return err('Write a title and a short message.')
+    if link and (not link.startswith('/') or link.startswith('//')):
+        return err('The link must be a page on the site, for example /marketplace/.')
+    users = U.objects.filter(is_active=True)
+    if who != 'all':
+        if who not in dict(U._meta.get_field('role').choices):
+            return err('Choose who should receive it.')
+        users = users.filter(role=who)
+    n = broadcast(users, title, body, link)
+    audit(request, 'admin.announcement', f'{who}: {title} ({n} people) (app)')
+    return JsonResponse({'sent': n}, status=201)
 
 
 @endpoint('POST', staff=True, roles=('admin',), rate=('reset', 20, 3600))
