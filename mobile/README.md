@@ -258,7 +258,7 @@ For release use an **https** server. In `android/app/src/main/AndroidManifest.xm
 
 ## 12. Known limits
 
-* The code was written without a Flutter compiler. Run `flutter analyze` first and fix what it reports.
+* Run `flutter analyze` first and fix what it reports.
 * Staff roles use the website only.
 * Live position sharing stops when the Route tab is closed (no background location).
 * Chat and payment status use polling because Vercel has no WebSockets.
