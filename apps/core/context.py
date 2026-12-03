@@ -1,4 +1,5 @@
 from datetime import timedelta
+from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 from .models import Notification, SurveyResponse
@@ -25,6 +26,9 @@ def globals(request):
     return {
         'LANG': lang,
         'sus_due': _sus_due(u),
+        'APP_DOWNLOAD_URL': settings.APP_DOWNLOAD_URL,
+        'APP_VERSION': settings.APP_VERSION,
+        'APP_SIZE_MB': settings.APP_SIZE_MB,
         'unread_notes': (
             Notification.objects.filter(user=u, read=False).count() if u.is_authenticated else 0
         ),

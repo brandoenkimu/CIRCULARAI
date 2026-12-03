@@ -127,6 +127,10 @@ USE_I18N = True
 USE_TZ = True
 # Firebase Cloud Messaging (phone push). Paste the service-account JSON as one line, or give its file path.
 FCM_SERVICE_ACCOUNT = env('FCM_SERVICE_ACCOUNT', '')
+# Android app download. Set APP_DOWNLOAD_URL to the public Supabase Storage link of the APK; the landing page shows the download card only when it is set.
+APP_DOWNLOAD_URL = env('APP_DOWNLOAD_URL', '')
+APP_VERSION = env('APP_VERSION', '')
+APP_SIZE_MB = env('APP_SIZE_MB', '')
 
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
