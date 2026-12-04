@@ -3640,3 +3640,41 @@ a.card:hover,
 .chat-card .card-footer .btn {
   white-space: nowrap;
 }
+
+/* Real app screenshots in the landing page "Mobile app" tile */
+.app-shots {
+  bottom: -70px;
+  right: 1.2rem;
+  gap: 1rem;
+  align-items: flex-start;
+}
+.app-shot {
+  width: 150px;
+  height: auto;
+  filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.55));
+}
+.app-shot.s1 {
+  transform: rotate(-5deg);
+}
+.app-shot.s2 {
+  transform: rotate(4deg) translateY(16px);
+}
+.bt.phones p {
+  max-width: 46%;
+}
+@media (max-width: 575.98px) {
+  .bt.phones {
+    min-height: 380px;
+  }
+  .app-shots {
+    right: 50%;
+    transform: translateX(50%);
+    bottom: -90px;
+  }
+  .app-shot {
+    width: 125px;
+  }
+  .bt.phones p {
+    max-width: 100%;
+  }
+}

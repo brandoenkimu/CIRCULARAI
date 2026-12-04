@@ -144,15 +144,13 @@
         <span class="i3dslot" data-i3="truck" data-s="84"></span>
       </div>
       <div class="bt phones">
-        <div class="cap">Coming soon</div>
+        <div class="cap">Mobile app</div>
         <h3>Same account, in your pocket</h3>
-        <div class="phone-pair">
-          <div class="ph p1"><b>Log in</b><i></i><i></i><u>Sign In</u><s>Google</s><s>Facebook</s></div>
-          <div class="ph p2">
-            <b>Scan</b>
-            <div class="ph-cam"></div>
-            <u>Classify</u>
-          </div>
+        <p>Scan waste, track pickups and chat from your phone.</p>
+        {% if APP_DOWNLOAD_URL %}<a class="btn btn-accent btn-sm mt-2" href="#get-app">Get the Android app</a>{% endif %}
+        <div class="phone-pair app-shots">
+          <img class="app-shot s1" src="{% static 'img/app-home.png' %}" alt="CircularAI app home screen" loading="lazy">
+          <img class="app-shot s2" src="{% static 'img/app-scan.png' %}" alt="CircularAI app AI scan screen" loading="lazy">
         </div>
       </div>
       <div class="bt wide">
