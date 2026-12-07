@@ -1,6 +1,11 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
 import 'config.dart';
@@ -133,6 +138,44 @@ class Session extends ChangeNotifier {
 
   Future<void> signup(Map<String, dynamic> form) async {
     final r = await api.post('auth/signup/', body: {...form, 'device': 'CircularAI app'});
+    await _accept(r);
+  }
+
+  /// Email a password-reset link. The server answers the same whether or not the address exists.
+  Future<void> forgotPassword(String email) =>
+      api.post('auth/forgot/', body: {'email': email.trim()});
+
+  /// Google / Facebook: open the provider in the phone's browser. The secret verifier stays on the phone;
+  /// only its hash goes to the server, so a code intercepted on the way back is useless to anyone else.
+  Future<void> socialStart(String provider) async {
+    final rnd = Random.secure();
+    final verifier = base64Url
+        .encode(List<int>.generate(32, (_) => rnd.nextInt(256)))
+        .replaceAll('=', '');
+    await _store.write(key: 'social_verifier', value: verifier);
+    final challenge = sha256.convert(utf8.encode(verifier)).toString();
+    final uri = Uri.parse('$baseUrl/auth/app/$provider/').replace(queryParameters: {'challenge': challenge});
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok) throw ApiException('Could not open your browser.');
+  }
+
+  /// The browser came back with a one-time code. Returns null when the user is now signed in,
+  /// or the server reply (with a `ticket`) when it is a new person who still has to pick an account type.
+  Future<Map<String, dynamic>?> socialFinish(String code) async {
+    final verifier = await _store.read(key: 'social_verifier');
+    if (verifier == null) throw ApiException('Sign-in expired. Please try again.');
+    final r = await api.post('auth/social/exchange/', body: {'code': code, 'verifier': verifier});
+    await _store.delete(key: 'social_verifier');
+    if (r['token'] != null) {
+      await _accept(r);
+      return null;
+    }
+    return r;
+  }
+
+  Future<void> socialComplete(String ticket, String role, String area) async {
+    final r = await api.post('auth/social/complete/',
+        body: {'ticket': ticket, 'role': role, 'area': area, 'terms': true});
     await _accept(r);
   }
 

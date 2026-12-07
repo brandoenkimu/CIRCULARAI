@@ -570,7 +570,7 @@ class StaffApiTests(ApiBase):
         )
         self.assertEqual(r.status_code, 200, r.content)
         challenge = r.json()['challenge']
-        code = mail.outbox[-1].body.split('code is ')[1][:6]
+        code = mail.outbox[-1].body.split('Your code: ')[1][:6]
         r = Client().post(
             API + 'staff/auth/verify/',
             {'challenge': challenge, 'code': code},

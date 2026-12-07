@@ -4,6 +4,7 @@ from . import (
     views_extra as x,
     views_market as m,
     views_ops as o,
+    views_social as soc,
     views_staff as s,
 )
 
@@ -11,6 +12,9 @@ urlpatterns = [
     path('meta/', a.meta),
     path('auth/login/', a.login),
     path('auth/signup/', a.signup),
+    path('auth/forgot/', soc.forgot),
+    path('auth/social/exchange/', soc.social_exchange),
+    path('auth/social/complete/', soc.social_complete),
     path('auth/logout/', a.logout),
     path('auth/password/', a.change_password),
     path('auth/verify-resend/', a.resend_verification),

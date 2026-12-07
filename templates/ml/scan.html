@@ -4,7 +4,7 @@
 {% block content %}
   <div class="eyebrow">AI Waste Recognition</div>
   <h1 class="h2 mb-1">Scan an item</h1>
-  <p class="text-secondary small mb-3">Point your camera at one item, tap Capture, and the model names the material, shows where it looked, and estimates what can be recovered. {% if model %}Active model: <b>{{ model.name }}</b>, {{ model.val_acc|pct }} accuracy on held-out photos.{% else %}<span class="text-warning">No trained model is active yet. An admin must train one under Model training.</span>{% endif %}</p>
+  <p class="text-secondary small mb-3">Tap Open camera, point it at one item, tap Capture (the camera switches off again), and the model names the material, shows where it looked, and estimates what can be recovered. {% if model %}Active model: <b>{{ model.name }}</b>, {{ model.val_acc|pct }} accuracy on held-out photos.{% else %}<span class="text-warning">No trained model is active yet. An admin must train one under Model training.</span>{% endif %}</p>
   <div class="row g-3">
     <div class="col-lg-7">
       <div class="card">
@@ -30,7 +30,7 @@
                  hidden></div>
           </div>
           <div class="d-flex flex-wrap gap-2 mt-3">
-            <button class="btn btn-accent" id="btnCap">{% icon 'scan' %} Capture and classify</button>
+            <button class="btn btn-accent" id="btnCap">{% icon 'scan' %} <span id="capTxt">Open camera</span></button>
             <button class="btn btn-soft" id="btnFlip">{% icon 'route' %} Switch camera</button>
             <label class="btn btn-soft mb-0">{% icon 'list' %} Upload photo<input type="file"
                                                                                   id="file"

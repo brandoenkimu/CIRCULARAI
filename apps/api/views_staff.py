@@ -19,6 +19,7 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from apps.accounts.models import STAFF_ROLES, LoginAttempt
+from apps.accounts.emails import build
 from apps.accounts.recovery import mail_ok, send_invite
 from apps.chat.models import Ticket
 from apps.core import analytics
@@ -109,11 +110,23 @@ def _send_code(user):
         },
         CODE_SECONDS,
     )
-    sent = mail_ok(
-        user.email,
-        'Your CircularAI sign-in code',
-        f'Your one-time code is {code}. It expires in 5 minutes. If this was not you, change your password.',
+    # same branded HTML email the website sends (code box + "didn't try to sign in?" warning)
+    text, html = build(
+        'Your sign-in code',
+        ['Use this one-time code to finish signing in to CircularAI.'],
+        code=code,
+        footnote='It expires in 5 minutes. If this was not you, change your password.',
+        alert={
+            'title': "Didn't try to sign in?",
+            'text': (
+                'Someone else may know your password. Change it now so they cannot '
+                'sign in again, and make sure your email account is also secure.'
+            ),
+            'label': 'Change my password',
+            'url': f'{settings.SITE_URL}/forgot/',
+        },
     )
+    sent = mail_ok(user.email, 'Your CircularAI sign-in code', text, html)
     return cid, code, sent
 
 

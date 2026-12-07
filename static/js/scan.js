@@ -1,4 +1,5 @@
-/* Camera scan: getUserMedia -> canvas (resized) -> POST /api/scan/ -> result card + occlusion heat map. */
+/* Camera scan: getUserMedia -> canvas (resized) -> POST /api/scan/ -> result card + occlusion heat map.
+   The camera is only on while you are framing a shot: tap Open camera, tap Capture, and it switches off again. */
 (() => {
   const video = $('#cam'),
     shot = $('#shot'),
@@ -12,8 +13,18 @@
     msg.hidden = !t;
     msg.textContent = t || '';
   };
-  async function start() {
+  const capTxt = $('#capTxt');
+  let idle = null;
+  const label = () => (capTxt.textContent = stream ? 'Capture and classify' : 'Open camera');
+  function stop() {
+    clearTimeout(idle);
     if (stream) stream.getTracks().forEach((t) => t.stop());
+    stream = null;
+    video.srcObject = null;
+    label();
+  }
+  async function start() {
+    stop();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
       return note(
         'Camera not available in this browser. Use Upload photo instead (on a phone it opens the camera).',
@@ -24,8 +35,17 @@
         audio: false,
       });
       video.srcObject = stream;
+      shot.hidden = heat.hidden = true;
+      video.hidden = false;
       note('');
+      label();
+      idle = setTimeout(() => {
+        stop();
+        note('Camera switched off to save battery. Tap Open camera to scan.');
+      }, 90000);
     } catch (e) {
+      stream = null;
+      label();
       note(
         'Camera blocked or unavailable (' +
           e.name +
@@ -130,27 +150,37 @@
     );
   });
   $('#btnCap').onclick = async () => {
-    if (!video.videoWidth) return note('Camera not ready. Use Upload photo.');
-    classify(await frameToBlob(video, video.videoWidth, video.videoHeight));
+    if (!stream) return start(); // camera is off: switch it on
+    if (!video.videoWidth) return note('Camera not ready yet. Wait a second, or use Upload photo.');
+    const blob = await frameToBlob(video, video.videoWidth, video.videoHeight);
+    stop(); // photo taken: switch the camera off straight away
+    classify(blob);
   };
   $('#btnFlip').onclick = () => {
     facing = facing === 'environment' ? 'user' : 'environment';
     start();
   };
   $('#btnAgain').onclick = () => {
-    shot.hidden = heat.hidden = true;
-    video.hidden = false;
     $('#btnAgain').hidden = true;
     last = null;
     out.innerHTML = '<div class="text-secondary small">Results appear here.</div>';
+    start();
   };
   $('#file').onchange = async (e) => {
     const f = e.target.files[0];
     if (!f) return;
+    stop();
     const im = new Image();
     im.onload = async () => classify(await frameToBlob(im, im.naturalWidth, im.naturalHeight));
     im.src = URL.createObjectURL(f);
   };
-  start();
-  addEventListener('pagehide', () => stream && stream.getTracks().forEach((t) => t.stop()));
+  note('Camera is off. Tap Open camera, or use Upload photo.');
+  label();
+  addEventListener('pagehide', stop);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && stream) {
+      stop();
+      note('Camera switched off. Tap Open camera to scan.');
+    }
+  });
 })();

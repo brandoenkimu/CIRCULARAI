@@ -1,9 +1,14 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 
+import 'core/api.dart' show ApiException;
 import 'core/links.dart';
 import 'core/push.dart';
 import 'core/session.dart';
 import 'core/theme.dart';
+import 'screens/auth.dart' show SocialOnboardScreen;
 import 'screens/landing.dart';
 import 'screens/more.dart' show NotificationsScreen;
 import 'screens/home.dart';
@@ -27,6 +32,8 @@ class _CircularAppState extends State<CircularApp> {
   final Session session = Session();
   final GlobalKey<ScaffoldMessengerState> _messenger = GlobalKey<ScaffoldMessengerState>();
   final GlobalKey<NavigatorState> _nav = GlobalKey<NavigatorState>();
+  StreamSubscription<Uri>? _links;
+  String _lastCode = '';
 
   @override
   void initState() {
@@ -59,6 +66,42 @@ class _CircularAppState extends State<CircularApp> {
     // tapped from the phone's notification shade
     PushService.onOpened = _open;
     session.addListener(_openPending);
+    // Google / Facebook sign-in comes back as circularai://auth?code=...
+    _links = AppLinks().uriLinkStream.listen(_onLink);
+  }
+
+  Future<void> _onLink(Uri uri) async {
+    if (uri.scheme != 'circularai' || uri.host != 'auth') return;
+    final m = _messenger.currentState;
+    final error = uri.queryParameters['error'];
+    final code = uri.queryParameters['code'];
+    if (error != null && error.isNotEmpty) {
+      m?.showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    if (code == null || code == _lastCode) return;
+    _lastCode = code;
+    for (var i = 0; i < 100 && !session.ready; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    try {
+      final pending = await session.socialFinish(code);
+      final nav = _nav.currentState;
+      if (pending == null) {
+        nav?.popUntil((r) => r.isFirst);
+      } else {
+        final p = Map<String, dynamic>.from(pending['pending'] as Map);
+        nav?.push(MaterialPageRoute(
+          builder: (_) => SocialOnboardScreen(
+            ticket: pending['ticket'] as String,
+            name: p['name'] as String? ?? '',
+            email: p['email'] as String? ?? '',
+          ),
+        ));
+      }
+    } on ApiException catch (e) {
+      m?.showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   /// Go to the page a notification points to; a plain update opens the notification list.
@@ -79,6 +122,7 @@ class _CircularAppState extends State<CircularApp> {
 
   @override
   void dispose() {
+    _links?.cancel();
     session.removeListener(_openPending);
     super.dispose();
   }

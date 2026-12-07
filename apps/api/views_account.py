@@ -182,6 +182,7 @@ def meta(request):
             'tariff': settings.TARIFF,
             'platform_fee': settings.PLATFORM_FEE,
             'mpesa': __import__('apps.payments.daraja', fromlist=['x']).configured(),
+            'social': __import__('apps.accounts.oauth', fromlist=['x']).enabled(),
         }
     )
 

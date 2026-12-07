@@ -94,12 +94,24 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     ),
                     validator: (v) => (v == null || v.isEmpty) ? 'Enter your password' : null,
                   ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => ForgotPasswordScreen(email: _ident.text.trim()))),
+                      child: const Text('Forgot password?'),
+                    ),
+                  ),
                   if (_error != null) ...[
                     const SizedBox(height: 14),
                     _ErrorBox(_error!),
                   ],
                   const SizedBox(height: 22),
                   GradientButton(label: 'Sign in', busy: _busy, onPressed: _submit),
+                  const SizedBox(height: 18),
+                  const SocialButtons(verb: 'Continue'),
                   const SizedBox(height: 14),
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(
@@ -361,7 +373,8 @@ class _SignupScreenState extends State<SignupScreen> {
 
   Widget _stepBody() {
     if (_step == 0) {
-      return GridView.count(
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        GridView.count(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         crossAxisCount: 2,
@@ -369,7 +382,10 @@ class _SignupScreenState extends State<SignupScreen> {
         crossAxisSpacing: 12,
         childAspectRatio: 0.95,
         children: [for (final r in _roles) _roleCard(r)],
-      );
+      ),
+      const SizedBox(height: 22),
+      const SocialButtons(verb: 'Sign up'),
+    ]);
     }
     if (_step == 1) {
       return Column(children: [
@@ -568,6 +584,284 @@ class _SignupScreenState extends State<SignupScreen> {
             ]),
           ),
         ]),
+      ),
+    );
+  }
+}
+
+
+/// "Continue with Google / Facebook". Opens the provider in the browser; the result comes back through
+/// the circularai://auth link handled in main.dart. Only providers the server has switched on are shown.
+class SocialButtons extends StatefulWidget {
+  final String verb;
+  const SocialButtons({super.key, this.verb = 'Continue'});
+
+  @override
+  State<SocialButtons> createState() => _SocialButtonsState();
+}
+
+class _SocialButtonsState extends State<SocialButtons> {
+  Map<String, dynamic> _on = const {'google': true, 'facebook': true};
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final m = await Session.read(context).api.get('meta/');
+      if (mounted && m['social'] is Map) setState(() => _on = Map<String, dynamic>.from(m['social'] as Map));
+    } catch (_) {
+      // keep both buttons; the server explains if one is not configured
+    }
+  }
+
+  Future<void> _go(String provider) async {
+    setState(() => _busy = true);
+    try {
+      await Session.read(context).socialStart(provider);
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _btn(String provider, String label, Widget badge) => OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(50),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+        onPressed: _busy ? null : () => _go(provider),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          badge,
+          const SizedBox(width: 12),
+          Text('${widget.verb} with $label'),
+        ]),
+      );
+
+  Widget _badge(String letter, Color bg, Color fg) => Container(
+        width: 24,
+        height: 24,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+        child: Text(letter, style: TextStyle(color: fg, fontWeight: FontWeight.w900, fontSize: 15)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final g = _on['google'] == true, f = _on['facebook'] == true;
+    if (!g && !f) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Expanded(child: Divider(color: lineOf(context))),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text('or', style: TextStyle(color: mutedOf(context))),
+        ),
+        Expanded(child: Divider(color: lineOf(context))),
+      ]),
+      const SizedBox(height: 14),
+      if (g) _btn('google', 'Google', _badge('G', Colors.white, const Color(0xFF4285F4))),
+      if (g && f) const SizedBox(height: 10),
+      if (f) _btn('facebook', 'Facebook', _badge('f', const Color(0xFF1877F2), Colors.white)),
+    ]);
+  }
+}
+
+/// Forgot password: the server emails a reset link (the same email the website sends).
+class ForgotPasswordScreen extends StatefulWidget {
+  final String email;
+  const ForgotPasswordScreen({super.key, this.email = ''});
+
+  @override
+  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
+}
+
+class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
+  late final TextEditingController _email =
+      TextEditingController(text: widget.email.contains('@') ? widget.email : '');
+  bool _busy = false;
+  bool _sent = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final e = _email.text.trim();
+    if (!e.contains('@') || !e.contains('.')) {
+      setState(() => _error = 'Enter the email address of your account.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await Session.read(context).forgotPassword(e);
+      if (mounted) setState(() => _sent = true);
+    } on ApiException catch (ex) {
+      if (mounted) setState(() => _error = ex.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = mutedOf(context);
+    return Scaffold(
+      appBar: AppBar(),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(_sent ? 'Check your email' : 'Forgot your password?',
+                style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            Text(
+              _sent
+                  ? 'If ${_email.text.trim()} has a CircularAI account, a link to choose a new password is on its way. '
+                      'It works once and expires in a few hours. Check your spam folder too.'
+                  : 'Enter your account email and we will send you a link to choose a new password.',
+              style: TextStyle(color: muted, fontSize: 15),
+            ),
+            const SizedBox(height: 24),
+            if (!_sent) ...[
+              TextField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
+                onSubmitted: (_) => _send(),
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  prefixIcon: Icon(Icons.alternate_email),
+                ),
+              ),
+              if (_error != null) ...[const SizedBox(height: 14), _ErrorBox(_error!)],
+              const SizedBox(height: 22),
+              GradientButton(label: 'Send reset link', busy: _busy, onPressed: _send),
+            ] else ...[
+              GradientButton(label: 'Back to sign in', onPressed: () => Navigator.of(context).pop()),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: _busy ? null : _send,
+                child: const Text('Send it again'),
+              ),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// A new person signed in with Google / Facebook: choose the account type and area, then the account is created.
+class SocialOnboardScreen extends StatefulWidget {
+  final String ticket;
+  final String name;
+  final String email;
+  const SocialOnboardScreen({super.key, required this.ticket, required this.name, required this.email});
+
+  @override
+  State<SocialOnboardScreen> createState() => _SocialOnboardScreenState();
+}
+
+class _SocialOnboardScreenState extends State<SocialOnboardScreen> {
+  String _role = 'generator';
+  String _area = 'Kerugoya';
+  bool _terms = false;
+  bool _busy = false;
+  String? _error;
+
+  static const _roles = <List<Object>>[
+    ['generator', 'Waste generator', 'I have waste to sell', Icons.delete_outline],
+    ['collector', 'Collector', 'I pick up and deliver', Icons.local_shipping_outlined],
+    ['buyer', 'Recycler / buyer', 'I buy recovered material', Icons.recycling],
+    ['manufacturer', 'Manufacturer / firm', 'I make products from it', Icons.factory_outlined],
+  ];
+
+  Future<void> _finish() async {
+    if (!_terms) {
+      setState(() => _error = 'Please accept the terms to continue.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await Session.read(context).socialComplete(widget.ticket, _role, _area);
+      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = mutedOf(context);
+    return Scaffold(
+      appBar: AppBar(),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Welcome, ${widget.name.split(' ').first}',
+                style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            Text('${widget.email}\nOne last step: tell us who you are.', style: TextStyle(color: muted, fontSize: 15)),
+            const SizedBox(height: 20),
+            for (final r in _roles)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Panel(
+                  onTap: () => setState(() => _role = r[0] as String),
+                  child: Row(children: [
+                    Icon(r[3] as IconData, color: _role == r[0] ? Brand.teal : muted),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(r[1] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
+                        Text(r[2] as String, style: TextStyle(color: muted, fontSize: 12.5)),
+                      ]),
+                    ),
+                    if (_role == r[0]) Icon(Icons.check_circle, color: Brand.teal),
+                  ]),
+                ),
+              ),
+            const SizedBox(height: 6),
+            DropdownButtonFormField<String>(
+              value: _area,
+              decoration: const InputDecoration(prefixIcon: Icon(Icons.place_outlined)),
+              items: [for (final a in kAreas) DropdownMenuItem(value: a, child: Text(a))],
+              onChanged: (v) => setState(() => _area = v ?? _area),
+            ),
+            const SizedBox(height: 14),
+            Panel(
+              onTap: () => setState(() => _terms = !_terms),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(children: [
+                Checkbox(value: _terms, onChanged: (v) => setState(() => _terms = v ?? false)),
+                const SizedBox(width: 4),
+                const Expanded(
+                    child: Text('I accept the Terms of use and the Privacy notice.', style: TextStyle(fontSize: 14))),
+              ]),
+            ),
+            if (_error != null) ...[const SizedBox(height: 14), _ErrorBox(_error!)],
+            const SizedBox(height: 20),
+            GradientButton(label: 'Create account', busy: _busy, onPressed: _finish),
+          ]),
+        ),
       ),
     );
   }

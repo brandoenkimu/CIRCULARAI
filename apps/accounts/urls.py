@@ -14,6 +14,7 @@ urlpatterns = [
     path('profile/', views.profile_view, name='profile'),
     path('account/data/', privacy.export_data, name='export-data'),
     path('account/delete/', privacy.delete_account, name='delete-account'),
+    path('auth/app/<str:provider>/', oauth.app_start, name='oauth-app-start'),
     path('auth/<str:provider>/', oauth.start, name='oauth-start'),
     path('auth/<str:provider>/callback/', oauth.callback, name='oauth-callback'),
     path('welcome/', oauth.onboard, name='onboard'),

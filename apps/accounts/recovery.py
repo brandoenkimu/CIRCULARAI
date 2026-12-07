@@ -112,6 +112,22 @@ def send_invite(u, inviter=''):
     )
 
 
+def send_reset(u):
+    """Password-reset email with a one-time link (used by the website and the mobile app)."""
+    return _send(
+        u,
+        'Reset your CircularAI password',
+        'Reset your password',
+        [
+            f'Hi {u.name},',
+            'Choose a new password for your CircularAI account using the button below.',
+        ],
+        button=reset_link(u),
+        button_label='Choose new password',
+        footnote='The link works once and expires in a few hours. If you did not ask for this, ignore this message.',
+    )
+
+
 def send_verification(user):
     tok = signing.dumps({'u': user.pk, 'e': user.email}, salt=VERIFY_SALT)
     return _send(
@@ -163,18 +179,7 @@ def forgot(request):
             email__iexact=request.POST.get('email', '').strip(), is_active=True
         ).first()
         if u:
-            _send(
-                u,
-                'Reset your CircularAI password',
-                'Reset your password',
-                [
-                    f'Hi {u.name},',
-                    'Choose a new password for your CircularAI account using the button below.',
-                ],
-                button=reset_link(u),
-                button_label='Choose new password',
-                footnote='The link works once and expires in a few hours. If you did not ask for this, ignore this message.',
-            )
+            send_reset(u)
             audit(request, 'auth.reset_requested', u.email, user=u)
         # Same answer whether or not the address exists, so emails cannot be probed.
         sent = True
