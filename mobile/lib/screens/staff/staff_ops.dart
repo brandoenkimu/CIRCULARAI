@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/forecast_chart.dart';
 import 'staff_kit.dart';
 
 // ------------------------------------------------------------------ tickets
@@ -133,11 +134,84 @@ class AnalyticsScreen extends StatelessWidget {
                     Text('${daily.first['day']} to ${daily.last['day']}', style: TextStyle(color: mutedOf(context), fontSize: 12)),
                   ]),
           ),
-          const Section('Forecast'),
-          DataTree(d['forecast']),
+          const Section('Forecast: kg listed per month'),
+          _ForecastPanel(Map<String, dynamic>.from(d['forecast'] as Map)),
+          const Section('Next month by material'),
+          Panel(child: _NextList(rows(d['next_by_material']))),
+          const Section('Next month by area'),
+          Panel(child: _NextList(rows(d['next_by_area']))),
         ];
       },
     );
+  }
+}
+
+class _ForecastPanel extends StatelessWidget {
+  final Map<String, dynamic> f;
+  const _ForecastPanel(this.f);
+
+  @override
+  Widget build(BuildContext context) {
+    final bt = f['backtest'] is Map ? Map<String, dynamic>.from(f['backtest'] as Map) : null;
+    final muted = mutedOf(context);
+    return Panel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Wrap(spacing: 8, runSpacing: 6, children: [
+          _chip(context, f['seasonal'] == true ? 'trend + seasonal index' : 'linear trend'),
+          _chip(context, 'confidence: ${f['confidence'] ?? 'thin'}'),
+          if (bt != null && bt['mape'] != null)
+            _chip(context, 'backtest error ${bt['mape']}% (naive ${bt['naive_mape']}%)',
+                color: bt['beats_naive'] == true ? Brand.ok : Brand.warn),
+        ]),
+        const SizedBox(height: 10),
+        ForecastChart(
+          history: (f['history'] as List?) ?? const [],
+          forecast: (f['forecast'] as List?) ?? const [],
+          lower: (f['lower'] as List?) ?? const [],
+          upper: (f['upper'] as List?) ?? const [],
+        ),
+        const SizedBox(height: 6),
+        Text('Solid: listed kg. Dashed: forecast. Shaded: 80% range.', style: TextStyle(color: muted, fontSize: 11.5)),
+        if ('${f['note'] ?? ''}'.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text('${f['note']}', style: TextStyle(color: muted, fontSize: 11.5)),
+        ],
+      ]),
+    );
+  }
+
+  Widget _chip(BuildContext context, String t, {Color? color}) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        decoration: BoxDecoration(
+          color: (color ?? mutedOf(context)).withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(t, style: TextStyle(fontSize: 11.5, color: color ?? mutedOf(context))),
+      );
+}
+
+class _NextList extends StatelessWidget {
+  final List<Map<String, dynamic>> items;
+  const _NextList(this.items);
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) return Text('Not enough history yet.', style: TextStyle(color: mutedOf(context)));
+    return Column(children: [
+      for (final r in items)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(children: [
+            Expanded(child: Text('${r['name']}')),
+            Text('${num0(r['next']).round()} kg', style: const TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(width: 6),
+            Text('(${num0(r['low']).round()} to ${num0(r['high']).round()})',
+                style: TextStyle(color: mutedOf(context), fontSize: 11.5)),
+            const SizedBox(width: 6),
+            Text('${r['confidence']}', style: TextStyle(color: mutedOf(context), fontSize: 11.5)),
+          ]),
+        ),
+    ]);
   }
 }
 

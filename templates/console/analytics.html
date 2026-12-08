@@ -9,8 +9,25 @@
     <div class="col-12">
       <div class="card">
         <div class="card-body">
-          <div class="cap mb-2">Forecast</div>
-          <p class="small text-secondary">{{ fc.note }}</p>
-          <div class="d-flex flex-wrap gap-2">{% for l,v in fc.history %}<span class="badge badge-soft">{{ l }}: {{ v|floatformat:0 }} kg</span>{% endfor %}{% for l,v in fc.forecast %}<span class="badge bg-warning text-dark">{{ l }} forecast: {{ v|floatformat:0 }} kg</span>{% endfor %}</div></div></div></div>
+          <div class="d-flex justify-content-between align-items-baseline flex-wrap gap-2 mb-2">
+            <div class="cap">Forecast: kg listed per month</div>
+            <div class="d-flex gap-2 flex-wrap">
+              <span class="badge badge-soft">{% if fc.seasonal %}trend + seasonal index{% else %}linear trend{% endif %}</span>
+              {% if fc.backtest.mape is not None %}<span class="badge {% if fc.backtest.beats_naive %}bg-success{% else %}bg-warning text-dark{% endif %}" title="Forecast the last {{ fc.backtest.months }} months from earlier data, then compare">backtest error {{ fc.backtest.mape }}% vs naive {{ fc.backtest.naive_mape }}%</span>{% endif %}
+              <span class="badge badge-soft">confidence: {{ fc.confidence }}</span>
+            </div>
+          </div>
+          <div class="fc-chart" data-fc="{{ fc_json }}"></div>
+          <p class="xs text-secondary mb-2">Solid line: listed kg. Dashed line: forecast. Shaded band: 80% range. {{ fc.note }}{% if fc.partial_month_ignored %} The running month is left out until it is nearly over.{% endif %}</p>
+          <div class="d-flex flex-wrap gap-2">{% for l,v in fc.forecast %}<span class="badge bg-warning text-dark">{{ l }}: {{ v|floatformat:0 }} kg</span>{% endfor %}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6"><div class="card h-100"><div class="card-body"><div class="cap mb-2">Next month by material</div>{% for r in by_mat %}<div class="d-flex justify-content-between small py-1"><span>{{ r.name }}</span><span><b>{{ r.next|floatformat:0 }} kg</b> <span class="xs text-secondary">({{ r.low|floatformat:0 }} to {{ r.high|floatformat:0 }})</span> <span class="badge badge-soft">{{ r.confidence }}{% if r.mape is not None %} · {{ r.mape }}%{% endif %}</span></span></div>{% empty %}<div class="small text-secondary">Not enough history yet.</div>{% endfor %}</div></div></div>
+    <div class="col-lg-6"><div class="card h-100"><div class="card-body"><div class="cap mb-2">Next month by area</div>{% for r in by_area %}<div class="d-flex justify-content-between small py-1"><span>{{ r.name }}</span><span><b>{{ r.next|floatformat:0 }} kg</b> <span class="xs text-secondary">({{ r.low|floatformat:0 }} to {{ r.high|floatformat:0 }})</span> <span class="badge badge-soft">{{ r.confidence }}{% if r.mape is not None %} · {{ r.mape }}%{% endif %}</span></span></div>{% empty %}<div class="small text-secondary">Not enough history yet.</div>{% endfor %}</div></div></div>
     <div class="col-12"><div class="card"><div class="card-body"><div class="cap mb-2">Paid revenue by day (KES)</div>{% for d in daily %}<span class="badge badge-soft me-1">{{ d.d }}: {{ d.v }}</span>{% empty %}<span class="small text-secondary">No paid orders yet.</span>{% endfor %}</div></div></div></div>
+{% endblock %}
+{% block scripts %}
+  {% load static %}
+  <script src="{% static 'js/forecast.js' %}"></script>
 {% endblock %}

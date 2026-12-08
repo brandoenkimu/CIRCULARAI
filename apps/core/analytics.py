@@ -1,4 +1,4 @@
-"""Warehouse ETL, OLAP pivot, k-means clustering, association rules, anomaly detection and a trend+seasonality forecast.
+"""Warehouse ETL, OLAP pivot, k-means clustering, association rules, anomaly detection and a trend+seasonality forecast with backtest.
 All run on the platform's own data (no fabricated numbers)."""
 
 import itertools, statistics
@@ -148,34 +148,224 @@ def anomalies(z=2.0):
     return sorted(out, key=lambda a: -abs(a['z']))
 
 
-def forecast(months_back=12, ahead=3):
-    """Monthly kg: linear trend + month-of-year seasonal index when >= 12 points, else trend only."""
+# ----------------------------------------------------------------------------- forecasting
+MIN_POINTS = 3  # months of history before any forecast is shown
+SEASON_MIN = 18  # months needed before a seasonal index is trusted (1.5 yearly cycles)
+Z80 = 1.2816  # 80 % prediction interval
+
+
+def _month_add(d, k):
+    m = d.month - 1 + k
+    return d.replace(year=d.year + m // 12, month=m % 12 + 1, day=1)
+
+
+def _fit(y, first_month, ahead, seasonal=True):
+    """Trend x seasonal-index model on a gap-free monthly series.
+    1. least-squares line through the series (trend);
+    2. ratio-to-trend per calendar month, averaged and shrunk towards 1 (seasonal index);
+    3. forecast = trend x index, with an 80 % band from the residual spread.
+    Returns (fitted, [(pred, low, high)...], used_seasonality)."""
+    n = len(y)
+    t = np.arange(n, dtype=float)
+    b, a = np.polyfit(t, y, 1) if n >= 2 else (0.0, float(y[0]))
+    trend = a + b * t
+    use_season = seasonal and n >= SEASON_MIN
+    idx = np.ones(12)
+    if use_season:
+        ratio = defaultdict(list)
+        for i in range(n):
+            if trend[i] > 1e-9:
+                ratio[_month_add(first_month, i).month - 1].append(y[i] / trend[i])
+        for mo, r in ratio.items():
+            k = len(r)
+            idx[mo] = 1 + (np.mean(r) - 1) * (k / (k + 1))  # shrink: few years of data -> be modest
+        idx = idx / idx.mean()
+    fitted = trend * np.array([idx[_month_add(first_month, i).month - 1] for i in range(n)])
+    dof = max(n - (3 if use_season else 2), 1)
+    sigma = float(np.sqrt(np.sum((y - fitted) ** 2) / dof))
+    tbar, sxx = t.mean(), max(float(np.sum((t - t.mean()) ** 2)), 1e-9)
+    out = []
+    for h in range(1, ahead + 1):
+        ti = n - 1 + h
+        mo = _month_add(first_month, ti).month - 1
+        pred = max(0.0, (a + b * ti) * idx[mo])
+        half = Z80 * sigma * np.sqrt(1 + 1 / n + (ti - tbar) ** 2 / sxx)
+        out.append((pred, max(0.0, pred - half), pred + half))
+    return fitted, out, use_season, float(b)
+
+
+def _backtest(y, first_month):
+    """Hold out the last months, forecast them from the rest, report the error (and a naive baseline)."""
+    n = len(y)
+    h = min(3, max(n // 4, 0))
+    if n - h < MIN_POINTS or h < 1:
+        return None
+    _, pr, _, _ = _fit(y[: n - h], first_month, h)
+    pred = np.array([p[0] for p in pr])
+    act = y[n - h :]
+    naive = np.full(h, y[n - h - 1])  # "next month will look like this month"
+    nz = act > 0
+    mape = float(np.mean(np.abs(pred[nz] - act[nz]) / act[nz]) * 100) if nz.any() else None
+    nmape = float(np.mean(np.abs(naive[nz] - act[nz]) / act[nz]) * 100) if nz.any() else None
+    wape = float(np.abs(pred - act).sum() / max(act.sum(), 1e-9) * 100)
+    return {
+        'months': h,
+        'mape': None if mape is None else round(mape, 1),
+        'wape': round(wape, 1),
+        'naive_mape': None if nmape is None else round(nmape, 1),
+        'beats_naive': bool(mape is not None and nmape is not None and mape <= nmape),
+    }
+
+
+def _last_full_month():
+    """The most recent month that is complete (the running month only counts in its last days)."""
+    from django.utils import timezone
+
+    today = timezone.localdate()
+    this_month = today.replace(day=1)
+    return this_month if today.day >= 28 else _month_add(this_month, -1)
+
+
+def _monthly(rows_by_month):
+    """{first-of-month date: kg} -> (gap-free numpy series, first month, partial-month-ignored flag).
+    Months with no listings count as 0 kg, and the running month is left out until it is nearly over."""
+    from django.utils import timezone
+
+    if not rows_by_month:
+        return np.array([]), None, False
+    end = _last_full_month()
+    partial = timezone.localdate().replace(day=1) in rows_by_month and end < timezone.localdate().replace(day=1)
+    months = sorted(m for m in rows_by_month if m <= end)
+    if not months:
+        return np.array([]), None, partial
+    first = months[0]
+    n = (end.year - first.year) * 12 + end.month - first.month + 1
+    y = np.array([float(rows_by_month.get(_month_add(first, i), 0.0)) for i in range(n)])
+    return y, first, partial
+
+
+def _confidence(bt, n):
+    if n < 6 or bt is None or bt['mape'] is None:
+        return 'thin'
+    return 'good' if bt['mape'] <= 20 else ('fair' if bt['mape'] <= 35 else 'rough')
+
+
+def _model(rows_by_month, ahead):
+    y, first, partial = _monthly(rows_by_month)
+    n = len(y)
+    if n < MIN_POINTS:
+        return None, y, first, partial
+    fitted, fc, seasonal, slope = _fit(y, first, ahead)
+    bt = _backtest(y, first)
+    return (
+        {
+            'forecast': fc,
+            'seasonal': seasonal,
+            'slope': slope,
+            'backtest': bt,
+            'confidence': _confidence(bt, n),
+        },
+        y,
+        first,
+        partial,
+    )
+
+
+def _listing_rows(by=None):
     from django.db.models.functions import TruncMonth
 
-    rows = list(
-        Listing.objects.annotate(m=TruncMonth('created'))
-        .values('m')
-        .annotate(kg=Sum('kg'))
-        .order_by('m')
-    )
-    if len(rows) < 3:
+    q = Listing.objects.annotate(m=TruncMonth('created'))
+    keys = ['m'] + ([by] if by else [])
+    return q.values(*keys).annotate(kg=Sum('kg')).order_by('m')
+
+
+def forecast(months_back=36, ahead=3):
+    """Total listed kg per month, forecast `ahead` months with trend + seasonal index and an 80 % band.
+    The result also carries a backtest (error on held-out months) so the forecast can be judged."""
+    by_month = {}
+    for r in _listing_rows():
+        by_month[r['m'].date().replace(day=1) if hasattr(r['m'], 'date') else r['m']] = float(r['kg'])
+    model, y, first, partial = _model(by_month, ahead)
+    hist = [(_month_add(first, i).strftime('%b %Y'), round(float(v), 1)) for i, v in enumerate(y)] if first else []
+    hist = hist[-months_back:]
+    if model is None:
         return {
-            'history': [(r['m'].strftime('%b %Y'), float(r['kg'])) for r in rows],
+            'history': hist,
             'forecast': [],
-            'note': 'Need at least 3 months of data to forecast.',
+            'lower': [],
+            'upper': [],
+            'note': 'Need at least 3 full months of data to forecast.',
+            'backtest': None,
+            'seasonal': False,
+            'confidence': 'thin',
+            'partial_month_ignored': partial,
         }
-    y = np.array([float(r['kg']) for r in rows])
-    t = np.arange(len(y))
-    a, b = np.polyfit(t, y, 1)
-    fc = []
-    last = rows[-1]['m']
-    for i in range(1, ahead + 1):
-        mo = (last.month - 1 + i) % 12 + 1
-        yr = last.year + (last.month - 1 + i) // 12
-        fc.append((f'{yr}-{mo:02d}', max(0, round(a * (len(y) - 1 + i) + b, 1))))
+    last = _month_add(first, len(y) - 1)
+    labels = [_month_add(last, h).strftime('%b %Y') for h in range(1, ahead + 1)]
+    fc = model['forecast']
+    bt = model['backtest']
+    how = 'trend x seasonal index' if model['seasonal'] else 'linear trend (seasonality needs 18+ months)'
+    note = f'Method: {how}; band = 80 % range.'
+    if bt and bt['mape'] is not None:
+        note += f" Backtest on the last {bt['months']} months: error {bt['mape']} % (naive guess {bt['naive_mape']} %)."
     return {
-        'history': [(r['m'].strftime('%b %Y'), float(r['kg'])) for r in rows],
-        'forecast': fc,
-        'slope': round(a, 1),
-        'note': 'Linear trend fit to monthly listed kg.',
+        'history': hist,
+        'forecast': [(labels[i], round(fc[i][0], 1)) for i in range(ahead)],
+        'lower': [round(fc[i][1], 1) for i in range(ahead)],
+        'upper': [round(fc[i][2], 1) for i in range(ahead)],
+        'slope': round(model['slope'], 1),
+        'seasonal': model['seasonal'],
+        'backtest': bt,
+        'confidence': model['confidence'],
+        'partial_month_ignored': partial,
+        'note': note,
+    }
+
+
+def forecast_by(dim='material', ahead=1):
+    """Next-month expected kg for every material (dim='material') or area (dim='area'), biggest first."""
+    key = 'material__name' if dim == 'material' else 'area'
+    groups = defaultdict(dict)
+    for r in _listing_rows(key):
+        d = r['m'].date().replace(day=1) if hasattr(r['m'], 'date') else r['m']
+        groups[r[key]][d] = float(r['kg'])
+    out = []
+    for name, by_month in groups.items():
+        model, y, first, partial = _model(by_month, ahead)
+        if model is None:
+            continue
+        pred, lo, hi = model['forecast'][0]
+        last_kg = float(y[-1])
+        out.append(
+            {
+                'name': name,
+                'next': round(pred, 1),
+                'low': round(lo, 1),
+                'high': round(hi, 1),
+                'last': round(last_kg, 1),
+                'change_pct': round((pred - last_kg) / last_kg * 100) if last_kg > 0 else None,
+                'confidence': model['confidence'],
+                'mape': (model['backtest'] or {}).get('mape'),
+                'seasonal': model['seasonal'],
+            }
+        )
+    out.sort(key=lambda r: -r['next'])
+    return out
+
+
+def outlook(first='materials', ahead=1):
+    """What members see: expected supply next month by material and by area (no personal data).
+    `first` puts the list most useful to the reader on top (buyers: materials, collectors: areas)."""
+    nxt = _month_add(_last_full_month(), 1)
+    mats = forecast_by('material', ahead)[:6]
+    areas = forecast_by('area', ahead)[:6]
+    blocks = [('By material', mats), ('By area', areas)]
+    if first == 'areas':
+        blocks.reverse()
+    return {
+        'month': nxt.strftime('%B %Y'),
+        'materials': mats,
+        'areas': areas,
+        'blocks': blocks,
+        'note': 'Expected kg listed on CircularAI, from past listings (trend + seasonality). A guide, not a promise.',
     }

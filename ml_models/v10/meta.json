@@ -1,0 +1,186 @@
+{
+ "classes": [
+  "cardboard",
+  "glass",
+  "metal",
+  "paper",
+  "plastic",
+  "trash"
+ ],
+ "size": 176,
+ "mean": [
+  0.48500001430511475,
+  0.4560000002384186,
+  0.4059999883174896
+ ],
+ "std": [
+  0.2290000021457672,
+  0.2240000069141388,
+  0.22499999403953552
+ ],
+ "val_acc": 0.9284,
+ "macro_f1": 0.9217,
+ "epochs": 12,
+ "train_images": 2024,
+ "augmented_views": 6512,
+ "val_images": 503,
+ "confusion": [
+  [
+   75,
+   0,
+   2,
+   3,
+   0,
+   0
+  ],
+  [
+   0,
+   94,
+   1,
+   0,
+   4,
+   1
+  ],
+  [
+   0,
+   2,
+   76,
+   0,
+   4,
+   0
+  ],
+  [
+   1,
+   1,
+   0,
+   114,
+   1,
+   1
+  ],
+  [
+   0,
+   6,
+   0,
+   4,
+   85,
+   1
+  ],
+  [
+   0,
+   0,
+   1,
+   2,
+   1,
+   23
+  ]
+ ],
+ "per_class": {
+  "cardboard": {
+   "precision": 0.987,
+   "recall": 0.938,
+   "support": 80
+  },
+  "glass": {
+   "precision": 0.913,
+   "recall": 0.94,
+   "support": 100
+  },
+  "metal": {
+   "precision": 0.95,
+   "recall": 0.927,
+   "support": 82
+  },
+  "paper": {
+   "precision": 0.927,
+   "recall": 0.966,
+   "support": 118
+  },
+  "plastic": {
+   "precision": 0.895,
+   "recall": 0.885,
+   "support": 96
+  },
+  "trash": {
+   "precision": 0.885,
+   "recall": 0.852,
+   "support": 27
+  }
+ },
+ "history": [
+  {
+   "epoch": 1,
+   "loss": 1.0251,
+   "val_acc": 0.7873,
+   "macro_f1": 0.7639
+  },
+  {
+   "epoch": 2,
+   "loss": 0.4968,
+   "val_acc": 0.8588,
+   "macro_f1": 0.843
+  },
+  {
+   "epoch": 3,
+   "loss": 0.369,
+   "val_acc": 0.8787,
+   "macro_f1": 0.8653
+  },
+  {
+   "epoch": 4,
+   "loss": 0.2983,
+   "val_acc": 0.9284,
+   "macro_f1": 0.9171
+  },
+  {
+   "epoch": 5,
+   "loss": 0.2763,
+   "val_acc": 0.9225,
+   "macro_f1": 0.9111
+  },
+  {
+   "epoch": 6,
+   "loss": 0.2686,
+   "val_acc": 0.9185,
+   "macro_f1": 0.9078
+  },
+  {
+   "epoch": 7,
+   "loss": 0.2649,
+   "val_acc": 0.9225,
+   "macro_f1": 0.9086
+  },
+  {
+   "epoch": 8,
+   "loss": 0.263,
+   "val_acc": 0.9284,
+   "macro_f1": 0.9217
+  },
+  {
+   "epoch": 9,
+   "loss": 0.2617,
+   "val_acc": 0.9205,
+   "macro_f1": 0.9094
+  },
+  {
+   "epoch": 10,
+   "loss": 0.261,
+   "val_acc": 0.9225,
+   "macro_f1": 0.9111
+  },
+  {
+   "epoch": 11,
+   "loss": 0.2604,
+   "val_acc": 0.9205,
+   "macro_f1": 0.9068
+  },
+  {
+   "epoch": 12,
+   "loss": 0.2604,
+   "val_acc": 0.9225,
+   "macro_f1": 0.9111
+  }
+ ],
+ "seconds": 865.9,
+ "dataset": "/tmp/claude-0/-home-claude/7db175e7-e7fb-50f0-b5a2-5f86539a5820/scratchpad/tn/dataset-resized",
+ "backbone": "MobileNetV2 x1.0 (ImageNet; last 2 stages fine-tuned) + MLP head"
+}

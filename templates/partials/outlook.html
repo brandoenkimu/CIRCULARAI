@@ -1,0 +1,27 @@
+{# Expected supply next month. Pass outlook=analytics.outlook() and optionally first="areas" to list areas first. #}
+{% if outlook.materials or outlook.areas %}
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-baseline flex-wrap gap-1">
+      <h2 class="h6 mb-0">Expected supply in {{ outlook.month }}</h2>
+      <span class="xs text-secondary">forecast of kg listed</span>
+    </div>
+    <div class="row g-3 mt-1">
+      {% for title, items in outlook.blocks %}
+      <div class="col-md-6">
+        <div class="cap mb-2">{{ title }}</div>
+        {% for r in items %}
+        <div class="d-flex justify-content-between align-items-center small py-1 border-bottom" style="border-color:var(--line)!important">
+          <span>{{ r.name }}</span>
+          <span class="text-end"><b>{{ r.next|floatformat:0 }} kg</b>
+            {% if r.change_pct is not None %}<span class="xs {% if r.change_pct >= 0 %}text-success{% else %}text-danger{% endif %}">{% if r.change_pct >= 0 %}▲{% else %}▼{% endif %} {{ r.change_pct }}%</span>{% endif %}
+            <span class="badge badge-soft ms-1" title="{% if r.mape is not None %}Past error about {{ r.mape }}%{% else %}Not enough history to test{% endif %}">{{ r.confidence }}</span></span>
+        </div>
+        {% empty %}<div class="small text-secondary">Not enough history yet.</div>{% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    <p class="xs text-secondary mb-0 mt-2">{{ outlook.note }}</p>
+  </div>
+</div>
+{% endif %}

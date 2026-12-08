@@ -4,6 +4,7 @@ import '../core/format.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import '../widgets/forecast_chart.dart';
 import '../widgets/profile_header.dart';
 import 'market.dart';
 import 'more.dart';
@@ -77,6 +78,7 @@ class DashboardTab extends StatelessWidget {
                 childAspectRatio: 1.35,
                 children: [for (var i = 0; i < tiles.length; i++) FadeSlide(index: i, child: tiles[i])],
               ),
+              if (d['outlook'] is Map) OutlookCard(outlook: Map<String, dynamic>.from(d['outlook'] as Map)),
               const Section('Quick actions'),
               _Quick(icon: Icons.storefront_outlined, title: 'Marketplace', text: 'Browse recovered material for sale',
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MarketScreen()))),

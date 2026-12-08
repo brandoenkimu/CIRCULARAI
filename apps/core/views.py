@@ -1,6 +1,6 @@
 """Landing, role dashboards, notifications and the admin console (overview, users, audit, errors, health, analytics, warehouse, mining)."""
 
-import csv, shutil, time
+import csv, json, shutil, time
 from datetime import date, timedelta
 
 from django.contrib import messages
@@ -127,6 +127,7 @@ def dash_collector(request):
                 'listing__material'
             ),
             'done': mine.filter(status='delivered').count(),
+            'outlook': analytics.outlook('areas'),
             'chart1': weekly((p.created, 1) for p in mine.filter(status='delivered')),
             'chart2': weekly(
                 (t.created, t.amount)
@@ -148,6 +149,7 @@ def dash_buyer(request):
         'core/dash_buyer.html',
         {
             'top': L[:6],
+            'outlook': analytics.outlook(),
             'orders': Order.objects.filter(buyer=u)[:5],
             'spent': Order.objects.filter(
                 buyer=u, status__in=['paid', 'collected', 'delivered']
@@ -574,6 +576,7 @@ def admin_analytics(request):
         .annotate(v=Sum('amount'))
         .order_by('d')[:30]
     )
+    fc = analytics.forecast()
     return render(
         request,
         'console/analytics.html',
@@ -581,7 +584,10 @@ def admin_analytics(request):
             'mats': mats,
             'areas': areas,
             'daily': daily,
-            'fc': analytics.forecast(),
+            'fc': fc,
+            'fc_json': json.dumps(fc),
+            'by_mat': analytics.forecast_by('material'),
+            'by_area': analytics.forecast_by('area'),
             'max_m': max([m['kg'] for m in mats] or [1]),
             'max_a': max([a['kg'] for a in areas] or [1]),
         },

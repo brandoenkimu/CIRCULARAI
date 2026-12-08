@@ -1233,6 +1233,8 @@ def analytics_view(request):
             'areas': [{'name': a['area'], 'kg': f(a['kg'])} for a in areas],
             'daily': [{'day': x['d'].isoformat(), 'value': f(x['v'])} for x in daily],
             'forecast': _plain(analytics.forecast()),
+            'next_by_material': _plain(analytics.forecast_by('material')),
+            'next_by_area': _plain(analytics.forecast_by('area')),
         }
     )
 

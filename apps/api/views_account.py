@@ -216,6 +216,10 @@ def dashboard(request):
     else:
         out['orders_pending'] = Order.objects.filter(buyer=u, status='pending').count()
         out['orders_total'] = Order.objects.filter(buyer=u).count()
+    if u.role != 'generator':  # buyers, firms and collectors plan around next month's expected supply
+        from apps.core import analytics
+
+        out['outlook'] = analytics.outlook('areas' if u.role == 'collector' else 'materials')
     return JsonResponse(out)
 
 
