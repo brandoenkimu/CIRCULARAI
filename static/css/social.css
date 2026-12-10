@@ -1,4 +1,4 @@
-.soc-wrap{max-width:640px;margin:0 auto}
+.soc-wrap{width:100%;max-width:none;margin:0}
 .soc-tabs{display:flex;gap:.25rem;list-style:none;padding:0;margin:0 0 1rem;border-bottom:1px solid var(--line);overflow-x:auto}
 .soc-tabs a{display:block;padding:.6rem .9rem;color:var(--mut);text-decoration:none;border-bottom:2px solid transparent;white-space:nowrap}
 .soc-tabs a.on{color:var(--fg);border-color:var(--a1);font-weight:600}
@@ -31,3 +31,37 @@
 .soc-prev{display:flex;gap:.4rem;margin-top:.5rem}
 .soc-prev img{width:64px;height:64px;object-fit:cover;border-radius:.4rem}
 .soc-cm{display:flex;gap:.6rem;align-items:flex-start;padding:.5rem 0;border-bottom:1px solid var(--line)}
+
+/* TikTok-style layouts. Columns follow the screen width: more photos per row on wide screens, fewer on phones. */
+.soc-l-cards{display:grid;gap:1.25rem .75rem;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.soc-ex{min-width:0}
+.soc-ex-img{position:relative;display:block;aspect-ratio:3/4;border-radius:.6rem;overflow:hidden;background:var(--panel2);color:#fff;text-decoration:none}
+.soc-ex-img img{width:100%;height:100%;object-fit:cover;transition:transform .25s}
+.soc-ex-img:hover img{transform:scale(1.03)}
+.soc-ex-views{position:absolute;left:.55rem;bottom:.45rem;font-size:.8rem;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.soc-ex-tag{position:absolute;left:.5rem;top:.5rem;background:var(--a1);color:var(--on-a);border-radius:.3rem;padding:.05rem .45rem;font-size:.7rem;font-weight:700}
+.soc-ex-cap{margin:.5rem 0 0;font-size:.92rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.soc-ex-cta{display:inline-block;margin-top:.35rem;font-size:.8rem;font-weight:600;color:var(--a1)}
+.soc-ex-f{display:flex;align-items:center;justify-content:space-between;gap:.4rem;margin-top:.4rem;color:var(--mut);font-size:.85rem}
+.soc-ex-who{display:flex;align-items:center;gap:.4rem;min-width:0;text-decoration:none;color:inherit}
+.soc-ex-who span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.soc-ex-like{background:none;border:0;color:inherit;padding:0;white-space:nowrap}
+.soc-ex-like.on{color:#ef4444}
+.soc-l-tiles{display:grid;gap:3px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.soc-tile{position:relative;display:block;aspect-ratio:3/4;overflow:hidden;border-radius:4px;background:var(--panel2);color:#fff;text-decoration:none}
+.soc-tile img{width:100%;height:100%;object-fit:cover}
+.soc-tile-txt{display:flex;height:100%;padding:.8rem;align-items:center;justify-content:center;text-align:center;color:var(--fg);overflow:hidden;font-size:.85rem}
+.soc-tile-n{position:absolute;top:.4rem;right:.4rem;background:rgba(0,0,0,.55);border-radius:1rem;padding:.05rem .45rem;font-size:.72rem;color:#fff}
+.soc-tile-m{position:absolute;left:.5rem;bottom:.4rem;font-size:.8rem;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.soc-tile::after{content:"";position:absolute;inset:auto 0 0 0;height:38%;background:linear-gradient(transparent,rgba(0,0,0,.5));pointer-events:none}
+.soc-tile-m,.soc-tile-n{z-index:1}
+.soc-profile .soc-shop{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.soc-split{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:1rem;align-items:start}
+.soc-split .soc-photos{background:#000}
+.soc-split .soc-photos img{max-height:80vh}
+.soc-side{position:sticky;top:1rem}
+@media (min-width:576px){.soc-l-cards{grid-template-columns:repeat(3,minmax(0,1fr))}.soc-l-tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}}
+@media (min-width:992px){.soc-l-cards{grid-template-columns:repeat(4,minmax(0,1fr))}.soc-l-tiles{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media (min-width:1400px){.soc-l-cards{grid-template-columns:repeat(6,minmax(0,1fr))}.soc-l-tiles{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media (min-width:1900px){.soc-l-cards{grid-template-columns:repeat(8,minmax(0,1fr))}.soc-l-tiles{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media (max-width:900px){.soc-split{grid-template-columns:1fr}.soc-side{position:static}}

@@ -4,7 +4,7 @@
 {% block head %}<link rel="stylesheet" href="{% static 'css/social.css' %}">{% endblock %}
 {% block body %}
   {% include "partials/nav.html" %}
-  <div class="container-xl py-4" id="main" tabindex="-1">
+  <div class="container-fluid px-3 px-lg-5 py-4" id="main" tabindex="-1">
     {% include "partials/messages.html" %}
     {% block social %}{% endblock %}
   </div>

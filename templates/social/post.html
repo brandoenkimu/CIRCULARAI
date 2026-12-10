@@ -1,15 +1,15 @@
 {% extends "social/_layout.html" %}
 {% block title %}Post{% endblock %}
 {% block social %}
-  <div class="soc-wrap">
+  <div class="soc-wrap soc-detail">
     <a class="small" href="{% url 'social' %}">← Back to Social</a>
-    <div id="feed" data-source="static" class="mt-2"></div>
-    <section class="card mt-3"><div class="card-body">
+    <div class="soc-split"><div id="feed" data-layout="detail" data-source="static"></div>
+    <section class="card soc-side"><div class="card-body">
       <h2 class="h6">Comments</h2>
       <form id="cmtForm" class="d-flex gap-2 mb-3" data-post="{{ post.id }}">
         <input class="form-control" id="cmtBody" maxlength="300" placeholder="Add a comment" required><button class="btn btn-accent">Send</button></form>
       <div id="cmts"></div>
-    </div></section>
+    </div></section></div>
     {{ items|json_script:"sdata" }}
     {{ comments|json_script:"cdata" }}
   </div>

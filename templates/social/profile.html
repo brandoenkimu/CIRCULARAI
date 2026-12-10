@@ -1,7 +1,7 @@
 {% extends "social/_layout.html" %}
 {% block title %}{{ p.name }}{% endblock %}
 {% block social %}
-  <div class="soc-wrap">
+  <div class="soc-wrap soc-profile">
     <section class="soc-head card"><div class="card-body">
       <div class="d-flex gap-3 align-items-center flex-wrap">
         <div class="soc-ava soc-ava-xl" data-ava="{{ p.avatar|default:'' }}" data-name="{{ p.name }}" {% if official %}data-official="1"{% endif %}></div>
@@ -33,7 +33,7 @@
         {% if not p.shop.items %}<a href="/marketplace/"><b>{{ p.shop.label }}</b><small>Nothing listed right now</small></a>{% endif %}
       </div></div></section>
     {% endif %}
-    <div id="feed" data-source="static"></div>
+    <div id="feed" data-layout="tiles" data-source="static"></div>
     {{ items|json_script:"sdata" }}
   </div>
   {% if p.me %}

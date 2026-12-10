@@ -1,7 +1,7 @@
 {% extends "social/_layout.html" %}
 {% block title %}Social{% endblock %}
 {% block social %}
-  <div class="soc-wrap">
+  <div class="soc-wrap soc-cards">
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
       <div>
         <div class="eyebrow">Community</div>
@@ -21,7 +21,7 @@
         {% if not staff %}<li><a href="{% url 'social-me' %}">My profile</a></li>{% endif %}
       </ul>
     {% endif %}
-    <div id="feed" data-tab="{{ tab }}" data-source="feed"></div>
+    <div id="feed" data-layout="cards" data-tab="{{ tab }}" data-source="feed"></div>
     <div class="text-center my-3"><button class="btn btn-ghost" id="more" type="button" hidden>Load more</button></div>
     {{ items|json_script:"sdata" }}
   </div>

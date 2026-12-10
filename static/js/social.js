@@ -65,7 +65,36 @@
   }
 
   var feed = $('#feed'), last = 0;
-  function add(list) { list.forEach(function (p) { feed.appendChild(card(p)); last = p.id; }); }
+  var layout = feed ? feed.dataset.layout : '';
+  if (layout) feed.classList.add('soc-l-' + layout);
+  // profile grid: square tiles like a TikTok profile; tapping one opens the post
+  function tile(p) {
+    var a = el('a', 'soc-tile'); a.href = '/social/post/' + p.id + '/';
+    if (p.photos.length) { var i = el('img'); i.src = p.photos[0]; i.alt = p.caption || 'Post'; i.loading = 'lazy'; a.appendChild(i); }
+    else a.appendChild(el('span', 'soc-tile-txt', p.caption));
+    if (p.photos.length > 1) a.appendChild(el('span', 'soc-tile-n', '⧉ ' + p.photos.length));
+    a.appendChild(el('span', 'soc-tile-m', '▶ ' + p.views));
+    return a;
+  }
+  // feed card in the TikTok "explore" style: portrait photo, two-line caption, then author and like count
+  function explore(p) {
+    var c = el('article', 'soc-ex'); c.dataset.id = p.id;
+    var a = el('a', 'soc-ex-img'); a.href = '/social/post/' + p.id + '/';
+    if (p.photos.length) { var i = el('img'); i.src = p.photos[0]; i.alt = p.caption || 'Post'; i.loading = 'lazy'; a.appendChild(i); }
+    else a.appendChild(el('span', 'soc-tile-txt', p.caption));
+    if (p.photos.length > 1) a.appendChild(el('span', 'soc-tile-n', '⧉ ' + p.photos.length));
+    if (p.official) a.appendChild(el('span', 'soc-ex-tag', 'Official'));
+    a.appendChild(el('span', 'soc-ex-views', '▶ ' + p.views));
+    c.appendChild(a);
+    if (p.caption) c.appendChild(el('p', 'soc-ex-cap', p.caption));
+    if (p.cta) { var cta = el('a', 'soc-ex-cta', p.cta.label || 'Learn more'); cta.href = p.cta.url; c.appendChild(cta); }
+    var f = el('div', 'soc-ex-f'); var w = el('a', 'soc-ex-who'); w.href = p.author.official ? '/social/circularai/' : '/social/u/' + p.author.id + '/';
+    w.appendChild(ava(p.author, 'sm')); w.appendChild(el('span', null, p.author.name)); f.appendChild(w);
+    var lk = el('button', 'soc-ex-like' + (p.liked ? ' on' : ''), (p.liked ? '♥ ' : '♡ ') + p.likes); lk.type = 'button'; lk.dataset.act = 'like'; lk.dataset.id = p.id; lk.setAttribute('aria-label', 'Like');
+    if (!S.me) lk.disabled = true; f.appendChild(lk); c.appendChild(f);
+    return c;
+  }
+  function add(list) { list.forEach(function (p) { feed.appendChild(layout === 'tiles' ? tile(p) : layout === 'cards' ? explore(p) : card(p)); last = p.id; }); }
   if (feed) {
     var raw = $('#sdata'), items = raw ? JSON.parse(raw.textContent) : [];
     if (!items.length && feed.dataset.source !== 'feed') feed.appendChild(el('p', 'text-secondary text-center py-5', 'Nothing here yet.'));
@@ -120,6 +149,7 @@
   if (fb) fb.onclick = function () { post('/social/u/' + fb.dataset.uid + '/follow/').then(function (j) { if (j.following != null) { fb.textContent = j.following ? 'Following' : 'Follow'; } }); };
 
   // composer and profile editor
+  document.querySelectorAll('.modal').forEach(function (m) { document.body.appendChild(m); });
   function modal(id) { var m = $(id); return m && window.bootstrap ? bootstrap.Modal.getOrCreateInstance(m) : null; }
   var nb = $('#newPostBtn'); if (nb) nb.onclick = function () { var m = modal('#composer'); if (m) m.show(); };
   var ph = $('#cPhotos'); if (ph) ph.onchange = function () {
