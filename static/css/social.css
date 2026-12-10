@@ -90,3 +90,19 @@
 .soc-crop{position:relative;width:280px;height:280px;margin:0 auto;border-radius:.6rem;overflow:hidden;background:#000;touch-action:none;cursor:grab;max-width:100%}
 .soc-crop canvas{display:block;width:100%;height:100%}
 .soc-crop-ring{position:absolute;inset:0;pointer-events:none;border-radius:50%;box-shadow:0 0 0 400px rgba(0,0,0,.55);border:2px solid #fff}
+
+/* threaded replies (Facebook style) */
+.soc-ava-xs{width:26px;height:26px;font-size:.7rem}
+.min-w-0{min-width:0}
+.soc-cm{border-bottom:0;padding:.35rem 0}
+.soc-bub{display:inline-block;max-width:100%;background:var(--panel2);border-radius:1rem;padding:.4rem .8rem}
+.soc-bub b{display:block;font-size:.85rem}
+.soc-bub-t{overflow-wrap:anywhere;white-space:pre-wrap}
+.soc-at{color:var(--a1);font-weight:600}
+.soc-acts{display:flex;gap:.8rem;align-items:center;font-size:.78rem;color:var(--mut);padding:.1rem .6rem}
+.soc-link{background:none;border:0;padding:0;color:var(--mut);font-weight:600;font-size:.78rem}
+.soc-link:hover{color:var(--fg);text-decoration:underline}
+.soc-viewrep{display:block;padding:.2rem .6rem}
+.soc-replies{margin-left:.2rem;padding-left:.8rem;border-left:2px solid var(--line)}
+.soc-compose-sm{margin:.4rem 0;padding:.15rem .25rem .15rem .4rem}
+.soc-send-sm{width:34px;height:34px}

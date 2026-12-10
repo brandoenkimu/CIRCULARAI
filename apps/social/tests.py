@@ -3,7 +3,7 @@ from django.test import TestCase
 from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 from apps.accounts.models import User
-from .models import Block, Post, SocialProfile
+from .models import Block, Comment, Post, SocialProfile
 
 
 def png(name='a.png'):
@@ -128,3 +128,25 @@ class SearchTests(TestCase):
         self.assertEqual(names, ['Zed Alpha'])
         self.assertEqual(self.client.get('/social/search/?q=z').json()['users'], [])
         self.assertTrue(self.client.get('/social/search/?q=zed').json()['users'][0]['id'] == a.pk)
+
+
+class ReplyTests(TestCase):
+    def test_replies_are_one_level_and_notify(self):
+        a = User.objects.create_user('ra@x.com', 'pw12345678', name='A', role='generator')
+        b = User.objects.create_user('rb@x.com', 'pw12345678', name='B', role='collector')
+        c = User.objects.create_user('rc@x.com', 'pw12345678', name='C', role='buyer')
+        self.client.force_login(a)
+        self.client.post('/social/new/', {'caption': 'x', 'photos': png()})
+        pid = Post.objects.get().pk
+        self.client.force_login(b)
+        top = self.client.post(f'/social/post/{pid}/comment/', {'body': 'top'}).json()['comment']['id']
+        self.client.force_login(c)
+        r1 = self.client.post(f'/social/post/{pid}/comment/', {'body': 'hi', 'parent': top}).json()['comment']
+        self.assertEqual((r1['parent'], r1['reply_to']), (top, 'B'))
+        self.client.force_login(b)
+        r2 = self.client.post(f'/social/post/{pid}/comment/', {'body': 'yo', 'parent': r1['id']}).json()['comment']
+        self.assertEqual((r2['parent'], r2['reply_to']), (top, 'C'))  # reply to a reply stays under the top comment
+        bad = self.client.post(f'/social/post/{pid}/comment/', {'body': 'z', 'parent': 99999})
+        self.assertEqual(bad.status_code, 400)
+        self.client.post(f'/social/comment/{top}/delete/')
+        self.assertEqual(Comment.objects.filter(removed=False).count(), 0)  # replies leave with the comment

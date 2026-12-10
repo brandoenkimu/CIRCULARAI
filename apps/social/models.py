@@ -54,6 +54,9 @@ class Comment(models.Model):
     post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name='comments')
     user = models.ForeignKey(U, on_delete=models.CASCADE, related_name='social_comments')
     body = models.CharField(max_length=300)
+    # one level of replies, like Facebook: a reply to a reply is attached to the same top comment
+    parent = models.ForeignKey('self', null=True, blank=True, on_delete=models.CASCADE, related_name='replies')
+    reply_to = models.ForeignKey(U, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     removed = models.BooleanField(default=False)
     created = models.DateTimeField(auto_now_add=True)
 

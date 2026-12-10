@@ -143,6 +143,7 @@ def post_json(request, p):
 
 def comment_json(request, c):
     return {'id': c.pk, 'user': author_json(request, c.user), 'body': c.body,
+            'parent': c.parent_id, 'reply_to': c.reply_to.name if c.reply_to_id else None,
             'created': c.created.isoformat(),
             'mine': request.user.is_authenticated and c.user_id == request.user.pk}
 
@@ -268,14 +269,37 @@ def toggle_like(user, post):
     return made
 
 
-def add_comment(user, post, body):
+def add_comment(user, post, body, parent_id=None):
     body = (body or '').strip()[:300]
     if not body:
         raise ValidationError('Write a comment first.')
-    c = Comment.objects.create(post=post, user=user, body=body)
-    if post.author_id != user.pk and not post.official:
+    parent = reply_to = None
+    if parent_id:
+        target = Comment.objects.filter(pk=parent_id, post=post, removed=False).select_related('user').first()
+        if not target:
+            raise ValidationError('That comment is no longer there.')
+        if target.user_id in blocked_ids(user):
+            raise ValidationError('You cannot reply to this comment.')
+        parent = target.parent or target  # replies stay one level deep
+        reply_to = target.user
+    c = Comment.objects.create(post=post, user=user, body=body, parent=parent, reply_to=reply_to)
+    if reply_to and reply_to.pk != user.pk:
+        _notify(reply_to, f'{user.name} replied: {body[:60]}', f'/social/post/{post.pk}/')
+    elif post.author_id != user.pk and not post.official:
         _notify(post.author, f'{user.name} commented: {body[:60]}', f'/social/post/{post.pk}/')
     return c
+
+
+def post_comments(post, viewer):
+    """Visible comments of a post, oldest first. People the viewer blocked (or who blocked them) are left out."""
+    hide = blocked_ids(viewer)
+    return post.comments.filter(removed=False).exclude(user_id__in=hide).select_related('user', 'reply_to')
+
+
+def remove_comment(c):
+    c.removed = True
+    c.save(update_fields=['removed'])
+    c.replies.update(removed=True)  # replies go with their comment
 
 
 def toggle_follow(user, target):

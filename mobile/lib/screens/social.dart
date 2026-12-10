@@ -418,7 +418,10 @@ class _PostScreenState extends State<PostScreen> {
   List<Map<String, dynamic>> _comments = [];
   String? _error;
   final _body = TextEditingController();
+  final _focus = FocusNode();
   bool _sending = false;
+  Map<String, dynamic>? _replyTo; // comment being answered (null = a new top comment)
+  final Set<int> _open = {}; // threads whose replies are shown
 
   @override
   void initState() {
@@ -429,6 +432,7 @@ class _PostScreenState extends State<PostScreen> {
   @override
   void dispose() {
     _body.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -450,11 +454,15 @@ class _PostScreenState extends State<PostScreen> {
     if (t.isEmpty || _sending) return;
     setState(() => _sending = true);
     try {
-      final r = await Session.read(context).api.post('social/post/${widget.id}/comment/', body: {'body': t});
+      final r = await Session.read(context).api.post('social/post/${widget.id}/comment/',
+          body: {'body': t, if (_replyTo != null) 'parent': _replyTo!['id']});
+      final c = r['comment'] as Map<String, dynamic>;
       _body.clear();
       setState(() {
-        _comments.add(r['comment'] as Map<String, dynamic>);
+        _comments.add(c);
         _post!['comments'] = (_post!['comments'] as int) + 1;
+        if (c['parent'] != null) _open.add(c['parent'] as int); // show the thread the reply went into
+        _replyTo = null;
       });
     } on ApiException catch (e) {
       if (mounted) _toast(context, e.message);
@@ -466,10 +474,83 @@ class _PostScreenState extends State<PostScreen> {
   Future<void> _del(Map<String, dynamic> c) async {
     try {
       await Session.read(context).api.post('social/comment/${c['id']}/delete/');
-      setState(() => _comments.remove(c));
+      setState(() {
+        _comments.removeWhere((x) => x['id'] == c['id'] || x['parent'] == c['id']); // replies go with their comment
+        if (_replyTo != null && _replyTo!['id'] == c['id']) _replyTo = null;
+      });
     } on ApiException catch (e) {
       if (mounted) _toast(context, e.message);
     }
+  }
+
+  void _reply(Map<String, dynamic> c) {
+    setState(() => _replyTo = c);
+    _focus.requestFocus();
+  }
+
+  Widget _tile(Map<String, dynamic> c, {bool reply = false}) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(reply ? 52 : 14, 6, 14, 2),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SocialAvatar(c['user'] as Map<String, dynamic>, size: reply ? 26 : 34),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(16)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text((c['user'] as Map)['name'] as String, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                Text.rich(TextSpan(children: [
+                  if (c['reply_to'] != null)
+                    TextSpan(text: '${c['reply_to']} ', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w600)),
+                  TextSpan(text: c['body'] as String),
+                ])),
+              ]),
+            ),
+            Row(children: [
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(0, 28), padding: const EdgeInsets.symmetric(horizontal: 10)),
+                onPressed: () => _reply(c),
+                child: const Text('Reply', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              ),
+              if (c['mine'] == true)
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(0, 28), padding: const EdgeInsets.symmetric(horizontal: 10)),
+                  onPressed: () => _del(c),
+                  child: const Text('Delete', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                ),
+            ]),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  List<Widget> _thread() {
+    final tops = _comments.where((c) => c['parent'] == null).toList();
+    if (tops.isEmpty) return [const Padding(padding: EdgeInsets.all(16), child: Text('No comments yet.'))];
+    final out = <Widget>[];
+    for (final c in tops) {
+      final kids = _comments.where((x) => x['parent'] == c['id']).toList();
+      final open = _open.contains(c['id'] as int);
+      out.add(_tile(c));
+      if (kids.isNotEmpty) {
+        out.add(Padding(
+          padding: const EdgeInsets.only(left: 52),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => setState(() => open ? _open.remove(c['id'] as int) : _open.add(c['id'] as int)),
+              child: Text(open ? 'Hide replies' : 'View ${kids.length} ${kids.length == 1 ? 'reply' : 'replies'}', style: const TextStyle(fontSize: 12)),
+            ),
+          ),
+        ));
+        if (open) out.addAll(kids.map((k) => _tile(k, reply: true)));
+      }
+    }
+    return out;
   }
 
   @override
@@ -485,16 +566,18 @@ class _PostScreenState extends State<PostScreen> {
                     child: ListView(children: [
                       PostCard(post: _post!, detail: true),
                       const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text('Comments', style: TextStyle(fontWeight: FontWeight.w700))),
-                      if (_comments.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No comments yet.')),
-                      for (final c in _comments)
-                        ListTile(
-                          leading: SocialAvatar(c['user'] as Map<String, dynamic>, size: 34),
-                          title: Text((c['user'] as Map)['name'] as String, style: const TextStyle(fontWeight: FontWeight.w600)),
-                          subtitle: Text(c['body'] as String),
-                          trailing: c['mine'] == true ? IconButton(icon: const Icon(Icons.close), onPressed: () => _del(c)) : null,
-                        ),
+                      ..._thread(),
                     ]),
                   ),
+                  if (_replyTo != null)
+                    Container(
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                      child: Row(children: [
+                        Expanded(child: Text('Replying to ${(_replyTo!['user'] as Map)['name']}', style: const TextStyle(fontSize: 13))),
+                        IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() => _replyTo = null)),
+                      ]),
+                    ),
                   SafeArea(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
@@ -514,8 +597,9 @@ class _PostScreenState extends State<PostScreen> {
                           Expanded(
                             child: TextField(
                               controller: _body,
+                              focusNode: _focus,
                               maxLength: 300,
-                              decoration: const InputDecoration(hintText: 'Add a comment', counterText: '', border: InputBorder.none),
+                              decoration: InputDecoration(hintText: _replyTo == null ? 'Add a comment' : 'Write a reply', counterText: '', border: InputBorder.none),
                               onSubmitted: (_) => _send(),
                             ),
                           ),

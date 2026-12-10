@@ -114,21 +114,66 @@
   // profile pictures drawn by the profile page header
   document.querySelectorAll('[data-ava]').forEach(function (d) { paintAva(d, d.dataset.ava, d.dataset.name, d.dataset.official); });
 
-  // comments page
-  var cd = $('#cdata'), box = $('#cmts');
-  function cmt(c) {
-    var r = el('div', 'soc-cm'); var l = el('a', null); l.href = '/social/u/' + c.user.id + '/'; l.appendChild(ava(c.user, 'sm'));
-    var b = el('div', 'flex-grow-1'); var n = el('b', null, c.user.name); b.appendChild(n); b.appendChild(el('small', 'text-secondary ms-2', ago(c.created))); b.appendChild(el('div', null, c.body));
-    r.appendChild(l); r.appendChild(b);
-    if (c.mine) { var d = el('button', 'btn btn-sm btn-ghost', '✕'); d.type = 'button'; d.setAttribute('aria-label', 'Delete comment'); d.onclick = function () { post('/social/comment/' + c.id + '/delete/').then(function () { r.remove(); }); }; r.appendChild(d); }
+  // comments page: top comments with Facebook-style replies (one level deep, collapsed behind "View N replies")
+  var cd = $('#cdata'), box = $('#cmts'), pid = $('#cmtForm') ? $('#cmtForm').dataset.post : '';
+  function sendIcon() { return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M2.5 20.5 22 12 2.5 3.5l.01 6.6L16 12 2.51 13.9z"/></svg>'; }
+  function cmtRow(c, small) {
+    var r = el('div', 'soc-cm'); var l = el('a', null); l.href = '/social/u/' + c.user.id + '/'; l.appendChild(ava(c.user, small ? 'xs' : 'sm'));
+    var b = el('div', 'flex-grow-1 min-w-0'); var bub = el('div', 'soc-bub');
+    bub.appendChild(el('b', null, c.user.name));
+    var t = el('div', 'soc-bub-t');
+    if (c.reply_to) t.appendChild(el('span', 'soc-at', c.reply_to + ' '));
+    t.appendChild(document.createTextNode(c.body)); bub.appendChild(t); b.appendChild(bub);
+    var acts = el('div', 'soc-acts'); acts.appendChild(el('span', null, ago(c.created)));
+    r.appendChild(l); r.appendChild(b); r._acts = acts; r._body = b; b.appendChild(acts);
     return r;
   }
+  function replyForm(thread, c, repliesBox, onSent) {
+    var f = el('form', 'soc-compose soc-compose-sm');
+    var inp = el('input'); inp.maxLength = 300; inp.placeholder = 'Reply to ' + c.user.name + '…'; inp.autocomplete = 'off'; inp.required = true; inp.id = 'rp' + c.id;
+    var eb = el('button', 'soc-emoji-btn', '😊'); eb.type = 'button'; eb.dataset.emojiFor = inp.id; eb.setAttribute('aria-label', 'Add emoji');
+    var sb = el('button', 'soc-send soc-send-sm'); sb.setAttribute('aria-label', 'Send reply'); sb.innerHTML = sendIcon();
+    f.appendChild(eb); f.appendChild(inp); f.appendChild(sb);
+    f.onsubmit = function (e) {
+      e.preventDefault(); var fd = new FormData(); fd.append('body', inp.value); fd.append('parent', c.id);
+      post('/social/post/' + pid + '/comment/', fd).then(function (j) { if (j.comment) { inp.value = ''; f.remove(); onSent(j.comment); } else alert(j.error || 'Could not reply.'); });
+    };
+    return f;
+  }
+  function thread(c, replies) {
+    var th = el('div', 'soc-thread'); var top = cmtRow(c, false), rbox = el('div', 'soc-replies'), toggle = null, open = false, count = replies.length;
+    function addReply(rc) { var rr = cmtRow(rc, true); decorate(rr, rc, true); rbox.appendChild(rr); }
+    function decorate(row, cc, isReply) {
+      var rp = el('button', 'soc-link', 'Reply'); rp.type = 'button';
+      rp.onclick = function () {
+        var old = th.querySelector('.soc-compose-sm'); if (old) old.remove();
+        var f = replyForm(th, cc, rbox, function (nc) { count++; addReply(nc); show(true); }); row._body.appendChild(f);
+        var i = f.querySelector('input'); i.value = ''; i.focus();
+      };
+      if (S.me) row._acts.appendChild(rp);
+      if (cc.mine) { var d = el('button', 'soc-link', 'Delete'); d.type = 'button'; d.onclick = function () { post('/social/comment/' + cc.id + '/delete/').then(function () { (isReply ? row : th).remove(); }); }; row._acts.appendChild(d); }
+    }
+    function show(v) { open = v; rbox.hidden = !v; if (toggle) toggle.textContent = count ? (v ? 'Hide replies' : 'View ' + count + (count === 1 ? ' reply' : ' replies')) : ''; if (!toggle && count) mk(); }
+    function mk() { toggle = el('button', 'soc-link soc-viewrep', ''); toggle.type = 'button'; toggle.onclick = function () { show(!open); }; top._body.appendChild(toggle); top._body.appendChild(rbox); show(open); }
+    decorate(top, c, false); th.appendChild(top);
+    replies.forEach(addReply);
+    if (!toggle) { top._body.appendChild(rbox); rbox.hidden = true; if (count) mk(); }
+    return th;
+  }
+  function renderComments(list) {
+    box.textContent = ''; var kids = {};
+    list.forEach(function (c) { if (c.parent) (kids[c.parent] = kids[c.parent] || []).push(c); });
+    var tops = list.filter(function (c) { return !c.parent; });
+    if (!tops.length) box.appendChild(el('p', 'text-secondary', 'No comments yet.'));
+    tops.forEach(function (c) { box.appendChild(thread(c, kids[c.id] || [])); });
+  }
   if (cd && box) {
-    var cs = JSON.parse(cd.textContent); if (!cs.length) box.appendChild(el('p', 'text-secondary', 'No comments yet.'));
-    cs.forEach(function (c) { box.appendChild(cmt(c)); });
+    renderComments(JSON.parse(cd.textContent));
     $('#cmtForm').onsubmit = function (e) {
       e.preventDefault(); var fd = new FormData(); fd.append('body', $('#cmtBody').value);
-      post('/social/post/' + this.dataset.post + '/comment/', fd).then(function (j) { if (j.comment) { box.appendChild(cmt(j.comment)); $('#cmtBody').value = ''; } else alert(j.error || 'Could not comment.'); });
+      post('/social/post/' + this.dataset.post + '/comment/', fd).then(function (j) {
+        if (j.comment) { var ph = box.querySelector('p.text-secondary'); if (ph) ph.remove(); box.appendChild(thread(j.comment, [])); $('#cmtBody').value = ''; } else alert(j.error || 'Could not comment.');
+      });
     };
   }
 

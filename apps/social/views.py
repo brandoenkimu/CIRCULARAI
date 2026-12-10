@@ -80,7 +80,7 @@ def post_page(request, pk):
     p = _post_or_404(request, pk)
     S.count_view(request, p)
     return render(request, 'social/post.html', {'post_id': p.pk, 'items': [S.post_json(request, p)],
-                                                'comments': [S.comment_json(request, c) for c in p.comments.filter(removed=False).select_related('user')]})
+                                                'comments': [S.comment_json(request, c) for c in S.post_comments(p, request.user)]})
 
 
 # ------------------------------------------------------------ actions
@@ -122,7 +122,7 @@ def like(request, pk):
 def comment(request, pk):
     p = _post_or_404(request, pk)
     try:
-        c = S.add_comment(request.user, p, request.POST.get('body', ''))
+        c = S.add_comment(request.user, p, request.POST.get('body', ''), request.POST.get('parent') or None)
     except ValidationError as e:
         return _bad(e)
     return JsonResponse({'comment': S.comment_json(request, c)})
@@ -134,8 +134,7 @@ def delete_comment(request, pk):
     c = get_object_or_404(Comment, pk=pk)
     if request.user.pk not in (c.user_id, c.post.author_id) and request.user.role not in STAFF_ROLES:
         raise Http404
-    c.removed = True
-    c.save(update_fields=['removed'])
+    S.remove_comment(c)
     return JsonResponse({'ok': True})
 
 

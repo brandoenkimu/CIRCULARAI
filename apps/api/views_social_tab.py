@@ -62,7 +62,7 @@ def profile(request, uid):
 def post_detail(request, pk):
     p = _post(request, pk)
     S.count_view(request, p)
-    cs = p.comments.filter(removed=False).select_related('user')
+    cs = S.post_comments(p, request.user)
     return JsonResponse({'post': S.post_json(request, p), 'comments': [S.comment_json(request, c) for c in cs]})
 
 
@@ -94,7 +94,8 @@ def like(request, pk):
 def comment(request, pk):
     p = _post(request, pk)
     try:
-        c = S.add_comment(request.user, p, data(request).get('body', ''))
+        d = data(request)
+        c = S.add_comment(request.user, p, d.get('body', ''), d.get('parent'))
     except ValidationError as e:
         return err(' '.join(e.messages))
     return JsonResponse({'comment': S.comment_json(request, c)})
@@ -105,8 +106,7 @@ def delete_comment(request, pk):
     c = get_object_or_404(Comment, pk=pk)
     if request.user.pk not in (c.user_id, c.post.author_id):
         raise Http404
-    c.removed = True
-    c.save(update_fields=['removed'])
+    S.remove_comment(c)
     return _ok(ok=True)
 
 
