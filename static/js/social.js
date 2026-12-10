@@ -216,8 +216,47 @@
     post('/social/new/', new FormData(cf)).then(function (j) { if (j.id) location.href = '/social/post/' + j.id + '/'; else { $('#cErr').textContent = j.error || 'Could not post.'; $('#cGo').disabled = false; } });
   };
   var eb = $('#editBtn'); if (eb) eb.onclick = function () { var m = modal('#editor'); if (m) m.show(); };
+  // ---- profile picture: drag and zoom to fit the circle, then the cropped square is uploaded ----
+  var crop = { img: null, zoom: 1, ox: 0, oy: 0 }, cv = $('#cropCv'), CS = 280;
+  function cropBase() { return Math.max(CS / crop.img.width, CS / crop.img.height); }
+  function cropClamp() {
+    var s = cropBase() * crop.zoom, w = crop.img.width * s, h = crop.img.height * s;
+    crop.ox = Math.min(0, Math.max(CS - w, crop.ox)); crop.oy = Math.min(0, Math.max(CS - h, crop.oy));
+  }
+  function cropDraw() {
+    if (!crop.img) return; cropClamp();
+    var c = cv.getContext('2d'), s = cropBase() * crop.zoom;
+    c.clearRect(0, 0, CS, CS); c.drawImage(crop.img, crop.ox, crop.oy, crop.img.width * s, crop.img.height * s);
+  }
+  var av = $('#eAva');
+  if (av && cv) {
+    av.onchange = function () {
+      var f = av.files[0]; if (!f) { crop.img = null; $('#cropWrap').hidden = true; return; }
+      var im = new Image(); im.onload = function () {
+        crop = { img: im, zoom: 1, ox: 0, oy: 0 }; $('#cropZoom').value = 1;
+        var s = cropBase(); crop.ox = (CS - im.width * s) / 2; crop.oy = (CS - im.height * s) / 2;  // start centred
+        $('#cropWrap').hidden = false; cropDraw();
+      };
+      im.onerror = function () { $('#eErr').textContent = 'That file is not a picture.'; };
+      im.src = URL.createObjectURL(f);
+    };
+    $('#cropZoom').oninput = function () {
+      var old = crop.zoom, z = parseFloat(this.value), k = z / old;  // zoom around the centre of the circle
+      crop.ox = CS / 2 - (CS / 2 - crop.ox) * k; crop.oy = CS / 2 - (CS / 2 - crop.oy) * k; crop.zoom = z; cropDraw();
+    };
+    var drag = null, box = $('#cropBox');
+    box.onpointerdown = function (e) { drag = { x: e.clientX, y: e.clientY, ox: crop.ox, oy: crop.oy }; box.setPointerCapture(e.pointerId); };
+    box.onpointermove = function (e) { if (!drag) return; crop.ox = drag.ox + e.clientX - drag.x; crop.oy = drag.oy + e.clientY - drag.y; cropDraw(); };
+    box.onpointerup = box.onpointercancel = function () { drag = null; };
+  }
+  function cropBlob(cb) {
+    var out = document.createElement('canvas'); out.width = out.height = 400; var k = 400 / CS, s = cropBase() * crop.zoom;
+    out.getContext('2d').drawImage(crop.img, crop.ox * k, crop.oy * k, crop.img.width * s * k, crop.img.height * s * k);
+    out.toBlob(cb, 'image/jpeg', 0.9);
+  }
   var ef = $('#editForm'); if (ef) ef.onsubmit = function (e) {
-    e.preventDefault(); var fd = new FormData(ef); fd.set('hidden', $('#eHide').checked ? '1' : '0');
-    post('/social/settings/', fd).then(function (j) { if (j.ok) location.reload(); else $('#eErr').textContent = j.error || 'Could not save.'; });
+    e.preventDefault(); var fd = new FormData(ef); fd.set('hidden', $('#eHide').checked ? '1' : '0'); fd.delete('avatar');
+    function send() { post('/social/settings/', fd).then(function (j) { if (j.ok) location.reload(); else $('#eErr').textContent = j.error || 'Could not save.'; }); }
+    if (crop.img) cropBlob(function (b) { fd.set('avatar', b, 'avatar.jpg'); send(); }); else send();
   };
 })();

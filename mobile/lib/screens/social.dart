@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -722,8 +724,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   String? _avatarPath, _error;
 
   Future<void> _pick() async {
-    final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1000, imageQuality: 85);
-    if (f != null) setState(() => _avatarPath = f.path);
+    final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 90);
+    if (f == null || !mounted) return;
+    // let the person move and zoom the photo so it fits the round picture
+    final cropped = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => CropAvatarScreen(path: f.path)));
+    if (cropped != null) setState(() => _avatarPath = cropped);
   }
 
   Future<void> _save() async {
@@ -753,12 +758,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           child: GestureDetector(
             onTap: _pick,
             child: Stack(alignment: Alignment.bottomRight, children: [
-              SocialAvatar({'name': widget.profile['name'], 'avatar': widget.profile['avatar']}, size: 100),
+              _avatarPath != null
+                  ? CircleAvatar(radius: 50, backgroundImage: FileImage(File(_avatarPath!)))
+                  : SocialAvatar({'name': widget.profile['name'], 'avatar': widget.profile['avatar']}, size: 100),
               const CircleAvatar(radius: 16, child: Icon(Icons.camera_alt, size: 16)),
             ]),
           ),
         ),
-        if (_avatarPath != null) const Padding(padding: EdgeInsets.only(top: 8), child: Center(child: Text('New picture selected'))),
+        if (_avatarPath != null) const Padding(padding: EdgeInsets.only(top: 8), child: Center(child: Text('New picture ready. Tap it to choose another.'))),
         const SizedBox(height: 16),
         TextField(controller: _bio, maxLength: 160, decoration: const InputDecoration(labelText: 'Bio')),
         SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Hide my profile and posts'), value: _hidden, onChanged: (v) => setState(() => _hidden = v)),
@@ -1006,4 +1013,98 @@ Future<void> pickEmoji(BuildContext context, TextEditingController c) {
       ),
     ),
   );
+}
+
+
+/// Drag to move and pinch (or double-tap) to zoom the photo inside a square; what is inside the circle is kept.
+class CropAvatarScreen extends StatefulWidget {
+  final String path;
+  const CropAvatarScreen({super.key, required this.path});
+  @override
+  State<CropAvatarScreen> createState() => _CropAvatarScreenState();
+}
+
+class _CropAvatarScreenState extends State<CropAvatarScreen> {
+  final _key = GlobalKey();
+  final _tc = TransformationController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _tc.dispose();
+    super.dispose();
+  }
+
+  Future<void> _done(double box) async {
+    setState(() => _busy = true);
+    try {
+      final b = _key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+      final img = await b.toImage(pixelRatio: 400 / box); // square 400 x 400 picture
+      final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+      final f = File('${Directory.systemTemp.path}/avatar_${DateTime.now().millisecondsSinceEpoch}.png');
+      await f.writeAsBytes(bytes!.buffer.asUint8List());
+      if (mounted) Navigator.pop(context, f.path);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _busy = false);
+        _toast(context, 'Could not prepare the picture. Try another photo.');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.of(context).size.width;
+    final box = w > 420 ? 360.0 : w - 40;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Fit your picture'), actions: [
+        TextButton(onPressed: _busy ? null : () => _done(box), child: const Text('Done')),
+      ]),
+      body: Column(children: [
+        const SizedBox(height: 24),
+        Center(
+          child: SizedBox(
+            width: box,
+            height: box,
+            child: Stack(children: [
+              RepaintBoundary(
+                key: _key,
+                child: ClipRect(
+                  child: InteractiveViewer(
+                    transformationController: _tc,
+                    minScale: 1,
+                    maxScale: 5,
+                    child: SizedBox(width: box, height: box, child: Image.file(File(widget.path), fit: BoxFit.cover)),
+                  ),
+                ),
+              ),
+              // the circle guide sits above the photo and is not part of the saved picture
+              IgnorePointer(child: CustomPaint(size: Size(box, box), painter: _CirclePainter())),
+            ]),
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.all(20),
+          child: Text('Drag to move, pinch to zoom. The part inside the circle becomes your picture.', textAlign: TextAlign.center),
+        ),
+        if (_busy) const CircularProgressIndicator(),
+      ]),
+    );
+  }
+}
+
+class _CirclePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shade = Path()
+      ..addRect(Offset.zero & size)
+      ..addOval(Rect.fromCircle(center: size.center(Offset.zero), radius: size.width / 2))
+      ..fillType = PathFillType.evenOdd;
+    canvas.drawPath(shade, Paint()..color = Colors.black54);
+    canvas.drawCircle(size.center(Offset.zero), size.width / 2,
+        Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 2);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

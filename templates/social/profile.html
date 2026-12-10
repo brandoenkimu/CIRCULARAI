@@ -42,6 +42,12 @@
       <div class="modal-header"><h2 class="h5 modal-title">Edit profile</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
       <div class="modal-body vstack gap-3">
         <div><label class="form-label small" for="eAva">Profile picture</label><input class="form-control" type="file" id="eAva" name="avatar" accept="image/*"></div>
+        <div id="cropWrap" class="text-center" hidden>
+          <div class="soc-crop" id="cropBox"><canvas id="cropCv" width="280" height="280"></canvas><div class="soc-crop-ring"></div></div>
+          <label class="form-label small mt-2 mb-0" for="cropZoom">Zoom</label>
+          <input type="range" class="form-range" id="cropZoom" min="1" max="4" step="0.01" value="1" style="max-width:280px">
+          <div class="small text-secondary">Drag the photo to move it, use the slider to fit it in the circle.</div>
+        </div>
         <div><label class="form-label small" for="eBio">Bio</label><input class="form-control" id="eBio" name="bio" maxlength="160" value="{{ p.bio }}"></div>
         <div class="form-check"><input class="form-check-input" type="checkbox" id="eHide" name="hidden"><label class="form-check-label" for="eHide">Hide my profile and posts from other members</label></div>
         <div class="text-danger small" id="eErr" role="alert"></div>
