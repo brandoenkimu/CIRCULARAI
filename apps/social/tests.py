@@ -113,3 +113,18 @@ class SocialApiTests(TestCase):
         self.assertEqual(self.client.post(f'/api/v1/social/post/{pid}/like/', **H(ta)).json()['likes'], 1)
         self.assertEqual(self.client.get(f'/api/v1/social/u/{b.pk}/', **H(ta)).json()['profile']['role'], 'generator')
         self.assertEqual(self.client.get('/api/v1/social/feed/').status_code, 401)
+
+
+class SearchTests(TestCase):
+    def test_search_hides_staff_hidden_blocked_and_self(self):
+        mk = lambda e, r, n: User.objects.create_user(e, 'pw12345678', name=n, role=r)
+        me = mk('me@x.com', 'buyer', 'Me Person')
+        a, h, bl, st = mk('a@x.com', 'generator', 'Zed Alpha'), mk('h@x.com', 'generator', 'Zed Hidden'), \
+            mk('b@x.com', 'generator', 'Zed Blocked'), mk('s@x.com', 'support', 'Zed Staff')
+        SocialProfile.objects.create(user=h, hidden=True)
+        Block.objects.create(blocker=me, blocked=bl)
+        self.client.force_login(me)
+        names = [u['name'] for u in self.client.get('/social/search/?q=zed').json()['users']]
+        self.assertEqual(names, ['Zed Alpha'])
+        self.assertEqual(self.client.get('/social/search/?q=z').json()['users'], [])
+        self.assertTrue(self.client.get('/social/search/?q=zed').json()['users'][0]['id'] == a.pk)

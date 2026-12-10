@@ -67,6 +67,11 @@ class _SocialTabState extends State<SocialTab> with SingleTickerProviderStateMix
         title: const Text('Social'),
         actions: [
           IconButton(
+            tooltip: 'Search people',
+            icon: const Icon(Icons.search),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SocialSearchScreen())),
+          ),
+          IconButton(
             tooltip: 'CircularAI official page',
             icon: const Icon(Icons.verified_outlined),
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SocialProfileScreen(official: true))),
@@ -153,18 +158,102 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
     if (_posts.isEmpty) return const Center(child: Text('No posts yet. Be the first to post!'));
     return RefreshIndicator(
       onRefresh: () => _load(reset: true),
-      child: ListView.builder(
-        padding: const EdgeInsets.only(bottom: 90),
-        itemCount: _posts.length + (_more ? 1 : 0),
-        itemBuilder: (c, i) {
-          if (i == _posts.length) {
-            if (!_loading) WidgetsBinding.instance.addPostFrameCallback((_) => _load());
-            return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
-          }
-          return PostCard(post: _posts[i], onRemoved: () => setState(() => _posts.removeAt(i)));
+      child: NotificationListener<ScrollNotification>(
+        // load the next page when the user gets near the bottom
+        onNotification: (n) {
+          if (_more && !_loading && n.metrics.pixels > n.metrics.maxScrollExtent - 500) _load();
+          return false;
         },
+        child: GridView.builder(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 90),
+          // columns follow the screen width: 2 on phones, more on tablets and landscape
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 210, childAspectRatio: 0.56, crossAxisSpacing: 10, mainAxisSpacing: 14),
+          itemCount: _posts.length,
+          itemBuilder: (c, i) => ExploreTile(post: _posts[i]),
+        ),
       ),
     );
+  }
+}
+
+/// TikTok explore-style tile: portrait photo with views, two-line caption, then author and likes.
+class ExploreTile extends StatefulWidget {
+  final Map<String, dynamic> post;
+  const ExploreTile({super.key, required this.post});
+  @override
+  State<ExploreTile> createState() => _ExploreTileState();
+}
+
+class _ExploreTileState extends State<ExploreTile> {
+  Map<String, dynamic> get p => widget.post;
+
+  Future<void> _like() async {
+    try {
+      final r = await Session.read(context).api.post('social/post/${p['id']}/like/');
+      setState(() {
+        p['liked'] = r['liked'];
+        p['likes'] = r['likes'];
+      });
+    } on ApiException catch (e) {
+      if (mounted) _toast(context, e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = p['author'] as Map<String, dynamic>;
+    final photos = (p['photos'] as List).cast<String>();
+    final caption = p['caption'] as String;
+    final cs = Theme.of(context).colorScheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(
+        child: GestureDetector(
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PostScreen(id: p['id'] as int))),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Stack(fit: StackFit.expand, children: [
+              Container(color: cs.surfaceContainerHighest),
+              if (photos.isNotEmpty)
+                Image.network(photos.first, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined)))
+              else
+                Padding(padding: const EdgeInsets.all(10), child: Center(child: Text(caption, maxLines: 6, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center))),
+              if (p['official'] == true)
+                Positioned(left: 6, top: 6, child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(color: cs.primary, borderRadius: BorderRadius.circular(4)),
+                  child: Text('Official', style: TextStyle(color: cs.onPrimary, fontSize: 10, fontWeight: FontWeight.w700)))),
+              if (photos.length > 1)
+                Positioned(right: 6, top: 6, child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(10)),
+                  child: Text('${photos.length}', style: const TextStyle(color: Colors.white, fontSize: 11)))),
+              Positioned(left: 8, bottom: 6, child: Row(children: [
+                const Icon(Icons.play_arrow, color: Colors.white, size: 16),
+                Text('${p['views']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12, shadows: [Shadow(blurRadius: 3)])),
+              ])),
+            ]),
+          ),
+        ),
+      ),
+      if (caption.isNotEmpty && photos.isNotEmpty)
+        Padding(padding: const EdgeInsets.only(top: 6), child: Text(caption, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
+      const SizedBox(height: 4),
+      Row(children: [
+        SocialAvatar(a, size: 20),
+        const SizedBox(width: 5),
+        Expanded(child: Text('${a['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant))),
+        InkWell(
+          onTap: _like,
+          child: Row(children: [
+            Icon(p['liked'] == true ? Icons.favorite : Icons.favorite_border, size: 16, color: p['liked'] == true ? Colors.red : cs.onSurfaceVariant),
+            const SizedBox(width: 2),
+            Text('${p['likes']}', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+          ]),
+        ),
+      ]),
+    ]);
   }
 }
 
@@ -406,11 +495,35 @@ class _PostScreenState extends State<PostScreen> {
                   ),
                   SafeArea(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                      child: Row(children: [
-                        Expanded(child: TextField(controller: _body, maxLength: 300, decoration: const InputDecoration(hintText: 'Add a comment', counterText: ''), onSubmitted: (_) => _send())),
-                        IconButton(onPressed: _sending ? null : _send, icon: const Icon(Icons.send)),
-                      ]),
+                      padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+                      // pill like the chat box: emoji button, text, round send icon
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(4, 3, 4, 3),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(30),
+                        ),
+                        child: Row(children: [
+                          IconButton(
+                            tooltip: 'Emoji',
+                            icon: const Icon(Icons.emoji_emotions_outlined),
+                            onPressed: () => pickEmoji(context, _body),
+                          ),
+                          Expanded(
+                            child: TextField(
+                              controller: _body,
+                              maxLength: 300,
+                              decoration: const InputDecoration(hintText: 'Add a comment', counterText: '', border: InputBorder.none),
+                              onSubmitted: (_) => _send(),
+                            ),
+                          ),
+                          IconButton.filled(
+                            tooltip: 'Send',
+                            onPressed: _sending ? null : _send,
+                            icon: const Icon(Icons.send_rounded, size: 20),
+                          ),
+                        ]),
+                      ),
                     ),
                   ),
                 ]),
@@ -551,7 +664,19 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
                     _shop(p),
                     const Divider(),
                     if (_posts.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No posts yet.'))),
-                    for (final x in _posts) PostCard(post: x, onRemoved: () => setState(() => _posts.remove(x))),
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(3),
+                      // 3 columns on phones, more on wider screens
+                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 150, childAspectRatio: 0.75, crossAxisSpacing: 3, mainAxisSpacing: 3),
+                      itemCount: _posts.length,
+                      itemBuilder: (c, i) => _ProfileTile(
+                        post: _posts[i],
+                        onBack: _load, // reload after the post page, in case it was deleted
+                      ),
+                    ),
                   ]),
                 ),
     );
@@ -701,11 +826,184 @@ class _ComposeScreenState extends State<ComposeScreen> {
             ]),
           ),
         const SizedBox(height: 12),
-        TextField(controller: _cap, maxLength: 500, maxLines: 4, decoration: const InputDecoration(labelText: 'Caption')),
+        TextField(
+          controller: _cap,
+          maxLength: 500,
+          maxLines: 4,
+          decoration: InputDecoration(
+            labelText: 'Caption',
+            suffixIcon: IconButton(icon: const Icon(Icons.emoji_emotions_outlined), onPressed: () => pickEmoji(context, _cap)),
+          ),
+        ),
         if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         const SizedBox(height: 12),
         FilledButton(onPressed: _busy ? null : _post, child: Text(_busy ? 'Posting...' : 'Post')),
       ]),
     );
   }
+}
+
+class _ProfileTile extends StatelessWidget {
+  final Map<String, dynamic> post;
+  final VoidCallback onBack;
+  const _ProfileTile({required this.post, required this.onBack});
+
+  @override
+  Widget build(BuildContext context) {
+    final photos = (post['photos'] as List).cast<String>();
+    final cs = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: () async {
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => PostScreen(id: post['id'] as int)));
+        onBack();
+      },
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: Stack(fit: StackFit.expand, children: [
+          Container(color: cs.surfaceContainerHighest),
+          if (photos.isNotEmpty)
+            Image.network(photos.first, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox())
+          else
+            Padding(padding: const EdgeInsets.all(8), child: Center(child: Text(post['caption'] as String, maxLines: 5, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)))),
+          if (photos.length > 1)
+            Positioned(right: 4, top: 4, child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(10)),
+              child: Text('${photos.length}', style: const TextStyle(color: Colors.white, fontSize: 10)))),
+          Positioned(left: 5, bottom: 4, child: Row(children: [
+            const Icon(Icons.play_arrow, color: Colors.white, size: 15),
+            Text('${post['views']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 11, shadows: [Shadow(blurRadius: 3)])),
+          ])),
+        ]),
+      ),
+    );
+  }
+}
+
+
+/// Find other members by name or area, open their profile or follow them right from the list.
+class SocialSearchScreen extends StatefulWidget {
+  const SocialSearchScreen({super.key});
+  @override
+  State<SocialSearchScreen> createState() => _SocialSearchScreenState();
+}
+
+class _SocialSearchScreenState extends State<SocialSearchScreen> {
+  final _q = TextEditingController();
+  List<Map<String, dynamic>> _users = [];
+  bool _busy = false, _searched = false;
+  int _seq = 0;
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search(String text) async {
+    final q = text.trim();
+    final my = ++_seq;
+    if (q.length < 2) {
+      setState(() {
+        _users = [];
+        _searched = false;
+      });
+      return;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 300)); // wait for the user to stop typing
+    if (my != _seq || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final r = await Session.read(context).api.get('social/search/', query: {'q': q});
+      if (my == _seq && mounted) {
+        setState(() {
+          _users = (r['users'] as List).cast<Map<String, dynamic>>();
+          _searched = true;
+        });
+      }
+    } on ApiException catch (e) {
+      if (mounted) _toast(context, e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _follow(Map<String, dynamic> u) async {
+    try {
+      final r = await Session.read(context).api.post('social/u/${u['id']}/follow/');
+      setState(() => u['is_following'] = r['following']);
+    } on ApiException catch (e) {
+      if (mounted) _toast(context, e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: TextField(
+          controller: _q,
+          autofocus: true,
+          onChanged: _search,
+          textInputAction: TextInputAction.search,
+          decoration: const InputDecoration(hintText: 'Search people by name or area', border: InputBorder.none),
+        ),
+        actions: [if (_q.text.isNotEmpty) IconButton(icon: const Icon(Icons.close), onPressed: () { _q.clear(); _search(''); })],
+      ),
+      body: _busy && _users.isEmpty
+          ? const Center(child: CircularProgressIndicator())
+          : _users.isEmpty
+              ? Center(child: Text(_searched ? 'No one found.' : 'Type at least 2 letters.'))
+              : ListView.builder(
+                  itemCount: _users.length,
+                  itemBuilder: (c, i) {
+                    final u = _users[i];
+                    return ListTile(
+                      leading: SocialAvatar(u),
+                      title: Text(u['name'] as String, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      subtitle: Text('${u['role_label']} · ${u['area']} · ${u['followers']} followers'),
+                      onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => SocialProfileScreen(uid: u['id'] as int))),
+                      trailing: u['is_following'] == true
+                          ? OutlinedButton(onPressed: () => _follow(u), child: const Text('Following'))
+                          : FilledButton(onPressed: () => _follow(u), child: const Text('Follow')),
+                    );
+                  },
+                ),
+    );
+  }
+}
+
+
+const _emojis = '😀 😁 😂 🤣 😊 😍 😘 😎 🤩 🥳 😇 🙂 😉 😋 🤔 😮 😢 😭 😡 🥺 👍 👎 👏 🙌 🙏 💪 👌 ✌️ 🤝 👋 ❤️ 🧡 💛 💚 💙 💜 🔥 ✨ 🎉 💯 ♻️ 🌍 🌱 🌿 🌳 🗑️ 🧴 📦 🥫 🍾 🛍️ 🚛 🏭 🏪 💰 💵 📈 ⭐ 🌟 ✅ ❌ 👀 🙈 😅 😬 🤗 😴 🤯 😜 🙄 😏';
+
+/// Small emoji sheet that inserts the chosen emoji at the cursor of [c].
+Future<void> pickEmoji(BuildContext context, TextEditingController c) {
+  final list = _emojis.split(' ');
+  return showModalBottomSheet<void>(
+    context: context,
+    builder: (ctx) => SafeArea(
+      child: SizedBox(
+        height: 260,
+        child: GridView.builder(
+          padding: const EdgeInsets.all(12),
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 52),
+          itemCount: list.length,
+          itemBuilder: (_, i) => InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () {
+              final t = c.text;
+              final sel = c.selection;
+              final a = sel.isValid ? sel.start : t.length;
+              final b = sel.isValid ? sel.end : t.length;
+              c.value = TextEditingValue(
+                text: t.replaceRange(a, b, list[i]),
+                selection: TextSelection.collapsed(offset: a + list[i].length),
+              );
+            },
+            child: Center(child: Text(list[i], style: const TextStyle(fontSize: 26))),
+          ),
+        ),
+      ),
+    ),
+  );
 }

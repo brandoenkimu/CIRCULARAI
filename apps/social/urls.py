@@ -5,6 +5,7 @@ urlpatterns = [
     path('social/', v.home, name='social'),
     path('social/feed/', v.feed_json, name='social-feed'),
     path('social/circularai/', v.official, name='social-official'),
+    path('social/search/', v.search, name='social-search'),
     path('social/me/', v.me, name='social-me'),
     path('social/u/<int:uid>/', v.profile, name='social-profile'),
     path('social/post/<int:pk>/', v.post_page, name='social-post'),

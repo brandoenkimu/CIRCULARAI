@@ -63,6 +63,12 @@ def profile(request, uid):
 
 
 @login_required
+@limit('social-search', 60, 60)
+def search(request):
+    return JsonResponse({'users': S.search_users(request.user, request.GET.get('q', ''))})
+
+
+@login_required
 def me(request):
     if request.user.role in STAFF_ROLES:
         return redirect('social-official')
@@ -73,7 +79,7 @@ def me(request):
 def post_page(request, pk):
     p = _post_or_404(request, pk)
     S.count_view(request, p)
-    return render(request, 'social/post.html', {'items': [S.post_json(request, p)],
+    return render(request, 'social/post.html', {'post_id': p.pk, 'items': [S.post_json(request, p)],
                                                 'comments': [S.comment_json(request, c) for c in p.comments.filter(removed=False).select_related('user')]})
 
 

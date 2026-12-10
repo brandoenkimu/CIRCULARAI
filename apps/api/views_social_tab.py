@@ -34,6 +34,15 @@ def feed(request):
     return JsonResponse(out)
 
 
+@endpoint('GET', rate=('soc-search', 60, 60))
+def search(request):
+    users = S.search_users(request.user, request.GET.get('q', ''))
+    for u in users:
+        if u['avatar']:
+            u['avatar'] = request.build_absolute_uri(u['avatar'])
+    return JsonResponse({'users': users})
+
+
 @endpoint('GET')
 def official(request):
     rows = S._annotate(S.visible_posts(request.user).filter(official=True))[:30]

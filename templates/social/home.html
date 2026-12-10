@@ -14,6 +14,10 @@
         <span>Sign in to see members, their posts and follow them. Guests can read the official CircularAI page.</span>
         <a class="btn btn-accent" href="{% url 'login' %}?next=/social/">Sign in</a></div></div>
     {% else %}
+      <div class="soc-search" role="search">
+        <input id="sQ" type="search" class="form-control" placeholder="Search people by name or area" aria-label="Search people" autocomplete="off">
+        <div id="sRes" class="soc-results" hidden></div>
+      </div>
       <ul class="soc-tabs">
         <li><a class="{% if tab != 'following' %}on{% endif %}" href="?tab=foryou">For you</a></li>
         <li><a class="{% if tab == 'following' %}on{% endif %}" href="?tab=following">Following</a></li>

@@ -7,7 +7,7 @@
       <div><label class="form-label small" for="cPhotos">Photos (up to 4{% if not staff %}, at least 1{% endif %})</label>
         <input class="form-control" type="file" id="cPhotos" name="photos" accept="image/*" multiple {% if not staff %}required{% endif %}>
         <div class="soc-prev" id="cPrev"></div></div>
-      <div><label class="form-label small" for="cCap">Caption</label>
+      <div><div class="d-flex justify-content-between align-items-center"><label class="form-label small mb-1" for="cCap">Caption</label><button type="button" class="soc-emoji-btn" data-emoji-for="cCap" aria-label="Add emoji">😊</button></div>
         <textarea class="form-control" id="cCap" name="caption" rows="3" maxlength="500" placeholder="Say something about your post"></textarea></div>
       {% if staff %}
         <div class="row g-2"><div class="col-5"><label class="form-label small" for="cBtn">Button text</label>

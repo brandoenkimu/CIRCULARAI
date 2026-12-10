@@ -295,3 +295,22 @@ def _notify(user, title, url):
         notify(user, title, '', url)
     except Exception:
         pass
+
+
+def search_users(viewer, q, limit=20):
+    """Find members by name or area. Staff and hidden or blocked people never appear; no emails are searched."""
+    q = (q or '').strip()
+    if len(q) < 2:
+        return []
+    qs = (User.objects.filter(is_active=True).exclude(role__in=STAFF_ROLES).exclude(pk=viewer.pk)
+          .exclude(pk__in=blocked_ids(viewer)).exclude(social__hidden=True)
+          .filter(Q(name__icontains=q) | Q(area__icontains=q)).select_related('social')[:limit])
+    mine = set(Follow.objects.filter(follower=viewer).values_list('following_id', flat=True))
+    return [dict(author_json_req(u), followers=Follow.objects.filter(following=u).count(),
+                 is_following=u.pk in mine, role_label=u.get_role_display()) for u in qs]
+
+
+def author_json_req(u):
+    p = profile_of(u)
+    return {'id': u.pk, 'name': u.name, 'role': u.role, 'area': u.area, 'official': False,
+            'avatar': p.avatar.url if p.avatar else None}

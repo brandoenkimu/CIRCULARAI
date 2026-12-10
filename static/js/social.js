@@ -148,6 +148,62 @@
   var fb = $('#followBtn');
   if (fb) fb.onclick = function () { post('/social/u/' + fb.dataset.uid + '/follow/').then(function (j) { if (j.following != null) { fb.textContent = j.following ? 'Following' : 'Follow'; } }); };
 
+  // ---- emoji picker (own small panel, no outside library) ----
+  var EMOJI = '😀 😁 😂 🤣 😊 😍 😘 😎 🤩 🥳 😇 🙂 😉 😋 🤔 😮 😢 😭 😡 🥺 👍 👎 👏 🙌 🙏 💪 👌 ✌️ 🤝 👋 ❤️ 🧡 💛 💚 💙 💜 🔥 ✨ 🎉 💯 ♻️ 🌍 🌱 🌿 🌳 ♻ 🗑️ 🧴 📦 🥫 🍾 🛍️ 🚛 🚚 🏭 🏪 💰 💵 📈 ⭐ 🌟 ✅ ❌ 👀 🙈 😅 😬 🤗 😴 🤯 😜 🙄 😏'.split(' ');
+  var panel = null, target = null;
+  function closeEmoji() { if (panel) { panel.remove(); panel = null; } }
+  function openEmoji(btn, input) {
+    closeEmoji(); target = input;
+    panel = el('div', 'soc-emoji-panel'); panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Emoji');
+    EMOJI.forEach(function (em) {
+      var b = el('button', null, em); b.type = 'button';
+      b.onclick = function () {
+        var st = target.selectionStart == null ? target.value.length : target.selectionStart, en = target.selectionEnd == null ? st : target.selectionEnd;
+        target.value = target.value.slice(0, st) + em + target.value.slice(en);
+        target.focus(); target.selectionStart = target.selectionEnd = st + em.length;
+      };
+      panel.appendChild(b);
+    });
+    document.body.appendChild(panel);
+    var r = btn.getBoundingClientRect(), w = panel.offsetWidth, h = panel.offsetHeight;
+    panel.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+    panel.style.top = (r.top - h - 8 > 8 ? r.top - h - 8 : r.bottom + 8) + 'px';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-emoji-for]');
+    if (b) { e.preventDefault(); if (panel) closeEmoji(); else openEmoji(b, document.getElementById(b.dataset.emojiFor)); return; }
+    if (panel && !e.target.closest('.soc-emoji-panel')) closeEmoji();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeEmoji(); });
+
+  // ---- people search ----
+  var sq = $('#sQ'), sres = $('#sRes'), timer = null, seq = 0;
+  function row(u) {
+    var r = el('div', 'soc-sr'); var a = el('a', 'soc-sr-who'); a.href = '/social/u/' + u.id + '/';
+    a.appendChild(ava(u, 'sm'));
+    var t = el('span'); t.appendChild(el('b', null, u.name)); t.appendChild(el('small', null, (ROLE[u.role] || u.role) + ' · ' + u.area + ' · ' + u.followers + ' followers'));
+    a.appendChild(t); r.appendChild(a);
+    var f = el('button', 'btn btn-sm ' + (u.is_following ? 'btn-ghost' : 'btn-accent'), u.is_following ? 'Following' : 'Follow'); f.type = 'button';
+    f.onclick = function () { post('/social/u/' + u.id + '/follow/').then(function (j) { if (j.following != null) { f.textContent = j.following ? 'Following' : 'Follow'; f.className = 'btn btn-sm ' + (j.following ? 'btn-ghost' : 'btn-accent'); } }); };
+    r.appendChild(f); return r;
+  }
+  if (sq) {
+    sq.oninput = function () {
+      clearTimeout(timer); var q = sq.value.trim();
+      if (q.length < 2) { sres.hidden = true; sres.textContent = ''; return; }
+      timer = setTimeout(function () {
+        var my = ++seq;
+        fetch('/social/search/?q=' + encodeURIComponent(q), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+          if (my !== seq) return; sres.textContent = ''; sres.hidden = false;
+          if (!j.users || !j.users.length) { sres.appendChild(el('div', 'p-3 text-secondary', 'No one found for "' + q + '".')); return; }
+          j.users.forEach(function (u) { sres.appendChild(row(u)); });
+        });
+      }, 250);
+    };
+    document.addEventListener('click', function (e) { if (!e.target.closest('.soc-search')) sres.hidden = true; });
+    sq.onfocus = function () { if (sres.children.length) sres.hidden = false; };
+  }
+
   // composer and profile editor
   document.querySelectorAll('.modal').forEach(function (m) { document.body.appendChild(m); });
   function modal(id) { var m = $(id); return m && window.bootstrap ? bootstrap.Modal.getOrCreateInstance(m) : null; }

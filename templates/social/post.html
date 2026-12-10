@@ -6,8 +6,11 @@
     <div class="soc-split"><div id="feed" data-layout="detail" data-source="static"></div>
     <section class="card soc-side"><div class="card-body">
       <h2 class="h6">Comments</h2>
-      <form id="cmtForm" class="d-flex gap-2 mb-3" data-post="{{ post.id }}">
-        <input class="form-control" id="cmtBody" maxlength="300" placeholder="Add a comment" required><button class="btn btn-accent">Send</button></form>
+      <form id="cmtForm" class="soc-compose mb-3" data-post="{{ post_id }}">
+        <button type="button" class="soc-emoji-btn" data-emoji-for="cmtBody" aria-label="Add emoji">😊</button>
+        <input id="cmtBody" maxlength="300" placeholder="Add a comment" autocomplete="off" required>
+        <button class="soc-send" aria-label="Send comment"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M2.5 20.5 22 12 2.5 3.5l.01 6.6L16 12 2.51 13.9z"/></svg></button>
+      </form>
       <div id="cmts"></div>
     </div></section></div>
     {{ items|json_script:"sdata" }}
