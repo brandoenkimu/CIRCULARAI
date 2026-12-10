@@ -46,8 +46,14 @@ def feed_json(request):
 
 def official(request):
     posts = S._annotate(S.visible_posts(request.user).filter(official=True))[:30]
-    return render(request, 'social/profile.html', {'p': S.official_json(request),
-                                                   'items': [S.post_json(request, x) for x in posts], 'official': True})
+    pend = []
+    if request.user.is_authenticated:
+        for x in S.pending_for(request.user):
+            pend.append({'id': x.pk, 'caption': x.caption, 'author': x.author.name, 'cta': x.cta_label,
+                         'photos': [f.image.url for f in x.photos.all()], 'created': x.created})
+    return render(request, 'social/profile.html', {
+        'p': S.official_json(request), 'items': [S.post_json(request, x) for x in posts], 'official': True,
+        'pending': pend, 'is_admin': S.is_admin(request.user)})
 
 
 @login_required
@@ -93,7 +99,7 @@ def new_post(request):
                           request.POST.get('cta_label', ''), request.POST.get('cta_url', ''))
     except ValidationError as e:
         return _bad(e)
-    return JsonResponse({'id': p.pk})
+    return JsonResponse({'id': p.pk, 'pending': p.status == 'pending'})
 
 
 @login_required
@@ -193,3 +199,24 @@ def settings_update(request):
         return _bad(e)
     p.save()
     return JsonResponse({'ok': True, 'avatar': p.avatar.url if p.avatar else None})
+
+
+@login_required
+@require_POST
+def review(request, pk):
+    p = get_object_or_404(Post, pk=pk, official=True)
+    try:
+        S.review_post(request.user, p, request.POST.get('action') == 'approve')
+    except ValidationError as e:
+        return _bad(e, 403)
+    return JsonResponse({'ok': True})
+
+
+@login_required
+@require_POST
+def official_settings(request):
+    try:
+        S.update_official(request.user, request.POST.get('bio'), request.FILES.get('avatar'))
+    except ValidationError as e:
+        return _bad(e, 403)
+    return JsonResponse({'ok': True})

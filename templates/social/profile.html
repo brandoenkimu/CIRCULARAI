@@ -16,6 +16,9 @@
         {% if p.me %}
           <button class="btn btn-accent" id="editBtn" type="button">Edit profile</button>
           <button class="btn btn-ghost" id="newPostBtn" type="button">New post</button>
+        {% elif official %}
+          {% if user.is_staff_member %}<button class="btn btn-accent" id="newPostBtn" type="button">{% if is_admin %}New official post{% else %}Suggest a post{% endif %}</button>{% endif %}
+          {% if is_admin %}<button class="btn btn-ghost" id="editBtn" type="button">Edit page</button>{% endif %}
         {% elif not official %}
           <button class="btn btn-accent" id="followBtn" data-uid="{{ p.id }}" type="button">{% if p.is_following %}Following{% else %}Follow{% endif %}</button>
           {% if p.can_chat %}<a class="btn btn-ghost" href="{% url 'chat-start' p.id %}">Message</a>{% endif %}
@@ -33,13 +36,26 @@
         {% if not p.shop.items %}<a href="/marketplace/"><b>{{ p.shop.label }}</b><small>Nothing listed right now</small></a>{% endif %}
       </div></div></section>
     {% endif %}
+    {% if official and pending %}
+    <section class="card my-3" id="review"><div class="card-body">
+      <h2 class="h6">{% if is_admin %}Waiting for your approval{% else %}Your posts waiting for approval{% endif %}</h2>
+      {% for x in pending %}
+        <div class="soc-pend" data-id="{{ x.id }}">
+          <div class="soc-pend-img">{% for u in x.photos|slice:":1" %}<img src="{{ u }}" alt="">{% endfor %}</div>
+          <div class="flex-grow-1 min-w-0"><div class="small text-secondary">From {{ x.author }}{% if x.cta %} · button: {{ x.cta }}{% endif %}</div>
+            <div>{{ x.caption|default:"(photo only)" }}</div></div>
+          {% if is_admin %}<div class="d-flex gap-2"><button class="btn btn-sm btn-accent" data-review="approve" type="button">Approve</button><button class="btn btn-sm btn-ghost" data-review="reject" type="button">Reject</button></div>{% else %}<span class="badge badge-soft">Waiting</span>{% endif %}
+        </div>
+      {% endfor %}
+    </div></section>
+    {% endif %}
     <div id="feed" data-layout="tiles" data-source="static"></div>
     {{ items|json_script:"sdata" }}
   </div>
-  {% if p.me %}
+  {% if p.me or official and user.is_staff_member %}
     {% include "social/_composer.html" %}
-    <div class="modal fade" id="editor" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" id="editForm">
-      <div class="modal-header"><h2 class="h5 modal-title">Edit profile</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    {% if p.me or is_admin %}<div class="modal fade" id="editor" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" id="editForm" data-action="{% if official %}/social/official/settings/{% else %}/social/settings/{% endif %}">
+      <div class="modal-header"><h2 class="h5 modal-title">{% if official %}Edit official page{% else %}Edit profile{% endif %}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
       <div class="modal-body vstack gap-3">
         <div><label class="form-label small" for="eAva">Profile picture</label><input class="form-control" type="file" id="eAva" name="avatar" accept="image/*"></div>
         <div id="cropWrap" class="text-center" hidden>
@@ -48,9 +64,9 @@
           <input type="range" class="form-range" id="cropZoom" min="1" max="4" step="0.01" value="1" style="max-width:280px">
           <div class="small text-secondary">Drag the photo to move it, use the slider to fit it in the circle.</div>
         </div>
-        <div><label class="form-label small" for="eBio">Bio</label><input class="form-control" id="eBio" name="bio" maxlength="160" value="{{ p.bio }}"></div>
-        <div class="form-check"><input class="form-check-input" type="checkbox" id="eHide" name="hidden"><label class="form-check-label" for="eHide">Hide my profile and posts from other members</label></div>
+        <div><label class="form-label small" for="eBio">{% if official %}Page description{% else %}Bio{% endif %}</label>{% if official %}<textarea class="form-control" id="eBio" name="bio" rows="4" maxlength="300">{{ p.bio }}</textarea>{% else %}<input class="form-control" id="eBio" name="bio" maxlength="160" value="{{ p.bio }}">{% endif %}</div>
+        <div class="form-check" {% if official %}hidden{% endif %}><input class="form-check-input" type="checkbox" id="eHide" name="hidden"><label class="form-check-label" for="eHide">Hide my profile and posts from other members</label></div>
         <div class="text-danger small" id="eErr" role="alert"></div>
-      </div><div class="modal-footer"><button class="btn btn-accent">Save</button></div></form></div></div>
+      </div><div class="modal-footer"><button class="btn btn-accent">Save</button></div></form></div></div>{% endif %}
   {% endif %}
 {% endblock %}

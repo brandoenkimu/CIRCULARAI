@@ -67,7 +67,7 @@ class SocialTests(TestCase):
 
     def test_guest_sees_only_official(self):
         self.post(self.a)
-        self.post(self.staff)
+        self.post(User.objects.create_user('boss@x.com', 'pw12345678', name='Boss', role='admin'))
         self.client.logout()
         ids = [x['official'] for x in self.client.get('/social/feed/').json()['posts']]
         self.assertEqual(ids, [True])
@@ -150,3 +150,41 @@ class ReplyTests(TestCase):
         self.assertEqual(bad.status_code, 400)
         self.client.post(f'/social/comment/{top}/delete/')
         self.assertEqual(Comment.objects.filter(removed=False).count(), 0)  # replies leave with the comment
+
+
+class OfficialApprovalTests(TestCase):
+    def setUp(self):
+        mk = lambda e, r: User.objects.create_user(e, 'pw12345678', name=e.split('@')[0], role=r)
+        self.admin, self.sup, self.gen = mk('adm@x.com', 'admin'), mk('sup@x.com', 'support'), mk('gen@x.com', 'generator')
+
+    def test_admin_posts_directly_other_staff_need_approval(self):
+        from apps.core.models import Notification
+        self.client.force_login(self.admin)
+        r = self.client.post('/social/new/', {'caption': 'live', 'photos': png()}).json()
+        self.assertFalse(r['pending'])
+        self.client.force_login(self.sup)
+        r = self.client.post('/social/new/', {'caption': 'draft', 'photos': png()}).json()
+        self.assertTrue(r['pending'])
+        self.assertTrue(Notification.objects.filter(user=self.admin, title__contains='wants to post').exists())
+        self.client.force_login(self.gen)
+        texts = [p['caption'] for p in self.client.get('/social/feed/').json()['posts']]
+        self.assertEqual(texts, ['live'])  # the draft is not visible yet
+        pid = Post.objects.get(caption='draft').pk
+        self.client.force_login(self.sup)
+        self.assertEqual(self.client.post(f'/social/post/{pid}/review/', {'action': 'approve'}).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertTrue(self.client.get('/social/circularai/').context['pending'])
+        self.assertTrue(self.client.post(f'/social/post/{pid}/review/', {'action': 'approve'}).json()['ok'])
+        self.assertTrue(Notification.objects.filter(user=self.sup, title__contains='approved').exists())
+        self.client.force_login(self.gen)
+        self.assertEqual(len(self.client.get('/social/feed/').json()['posts']), 2)
+
+    def test_only_admin_edits_official_page(self):
+        self.client.force_login(self.sup)
+        self.assertEqual(self.client.post('/social/official/settings/', {'bio': 'x'}).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertTrue(self.client.post('/social/official/settings/', {'bio': 'New bio', 'avatar': png()}).json()['ok'])
+        self.client.force_login(self.gen)
+        html = self.client.get('/social/circularai/').content.decode()
+        self.assertIn('New bio', html)
+        self.assertIn('/media/avatars/', html + str(self.client.get('/social/feed/').content))

@@ -17,5 +17,7 @@ urlpatterns = [
     path('social/u/<int:uid>/follow/', v.follow, name='social-follow'),
     path('social/u/<int:uid>/block/', v.block, name='social-block'),
     path('social/report/', v.report, name='social-report'),
+    path('social/post/<int:pk>/review/', v.review, name='social-review'),
+    path('social/official/settings/', v.official_settings, name='social-official-settings'),
     path('social/settings/', v.settings_update, name='social-settings'),
 ]

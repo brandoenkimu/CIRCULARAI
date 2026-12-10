@@ -23,7 +23,7 @@
   }
   function paintAva(d, src, name, official) {
     d.textContent = '';
-    if (official) { d.classList.add('soc-off'); d.textContent = 'CA'; return; }
+    if (official && !src) { d.classList.add('soc-off'); d.textContent = 'CA'; return; }
     if (src) { var i = el('img'); i.src = src; i.alt = ''; i.loading = 'lazy'; d.appendChild(i); return; }
     d.textContent = (name || '?').trim().charAt(0).toUpperCase();
   }
@@ -190,6 +190,12 @@
     }
     if (act === 'block' && confirm('Block this person? You will no longer see each other.')) post('/social/u/' + b.dataset.uid + '/block/').then(function () { location.href = '/social/'; });
   });
+  document.querySelectorAll('[data-review]').forEach(function (b) {
+    b.onclick = function () {
+      var row = b.closest('.soc-pend'), fd = new FormData(); fd.append('action', b.dataset.review);
+      post('/social/post/' + row.dataset.id + '/review/', fd).then(function (j) { if (j.ok) location.reload(); else alert(j.error || 'Could not save.'); });
+    };
+  });
   var fb = $('#followBtn');
   if (fb) fb.onclick = function () { post('/social/u/' + fb.dataset.uid + '/follow/').then(function (j) { if (j.following != null) { fb.textContent = j.following ? 'Following' : 'Follow'; } }); };
 
@@ -258,7 +264,7 @@
   };
   var cf = $('#composeForm'); if (cf) cf.onsubmit = function (e) {
     e.preventDefault(); $('#cGo').disabled = true; $('#cErr').textContent = '';
-    post('/social/new/', new FormData(cf)).then(function (j) { if (j.id) location.href = '/social/post/' + j.id + '/'; else { $('#cErr').textContent = j.error || 'Could not post.'; $('#cGo').disabled = false; } });
+    post('/social/new/', new FormData(cf)).then(function (j) { if (j.pending) { alert('Sent. An admin will review it before it goes live.'); location.href = '/social/circularai/#review'; } else if (j.id) location.href = '/social/post/' + j.id + '/'; else { $('#cErr').textContent = j.error || 'Could not post.'; $('#cGo').disabled = false; } });
   };
   var eb = $('#editBtn'); if (eb) eb.onclick = function () { var m = modal('#editor'); if (m) m.show(); };
   // ---- profile picture: drag and zoom to fit the circle, then the cropped square is uploaded ----
@@ -301,7 +307,7 @@
   }
   var ef = $('#editForm'); if (ef) ef.onsubmit = function (e) {
     e.preventDefault(); var fd = new FormData(ef); fd.set('hidden', $('#eHide').checked ? '1' : '0'); fd.delete('avatar');
-    function send() { post('/social/settings/', fd).then(function (j) { if (j.ok) location.reload(); else $('#eErr').textContent = j.error || 'Could not save.'; }); }
+    function send() { post(ef.dataset.action || '/social/settings/', fd).then(function (j) { if (j.ok) location.reload(); else $('#eErr').textContent = j.error || 'Could not save.'; }); }
     if (crop.img) cropBlob(function (b) { fd.set('avatar', b, 'avatar.jpg'); send(); }); else send();
   };
 })();

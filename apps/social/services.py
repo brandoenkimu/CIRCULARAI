@@ -13,11 +13,22 @@ from django.core.files.base import ContentFile
 from django.db.models import Count, F, Q
 from django.utils import timezone
 from apps.accounts.models import STAFF_ROLES, User
-from .models import Block, Comment, Follow, Like, Post, PostPhoto, SocialProfile
+from .models import Block, Comment, Follow, Like, OfficialPage, Post, PostPhoto, SocialProfile
 
 MAX_PHOTOS = 4
 MAX_BYTES = 6 * 1024 * 1024
 OFFICIAL = {'name': 'CircularAI', 'handle': 'circularai'}
+DEFAULT_BIO = ('Official CircularAI account ♻️ Turning waste into value: sorting tips, marketplace news, '
+               'new features and offers from the team building a cleaner, circular Kenya.')
+
+
+def official_page():
+    page, made = OfficialPage.objects.get_or_create(pk=1, defaults={'bio': DEFAULT_BIO})
+    return page
+
+
+def is_admin(user):
+    return user.is_authenticated and user.role == 'admin'
 
 
 # ------------------------------------------------------------------ images
@@ -72,7 +83,7 @@ def can_view_user(viewer, target):
 
 def visible_posts(viewer):
     """Posts this viewer may see: official ones, plus members' posts unless hidden / blocked."""
-    qs = Post.objects.filter(removed=False).select_related('author', 'author__social')
+    qs = Post.objects.filter(removed=False, status='published').select_related('author', 'author__social')
     if not viewer.is_authenticated:
         return qs.filter(official=True)
     qs = qs.exclude(author_id__in=blocked_ids(viewer))
@@ -112,8 +123,9 @@ def _url(request, f):
 
 def author_json(request, post_or_user, official=False):
     if official:
+        pg = official_page()
         return {'id': 0, 'name': OFFICIAL['name'], 'handle': OFFICIAL['handle'], 'official': True,
-                'role': 'official', 'avatar': None, 'area': 'Kenya'}
+                'role': 'official', 'avatar': _url(request, pg.avatar), 'area': 'Kenya'}
     u = post_or_user
     p = profile_of(u)
     return {'id': u.pk, 'name': u.name, 'handle': str(u.pk), 'official': False, 'role': u.role,
@@ -201,8 +213,7 @@ def profile_json(request, u):
 def official_json(request):
     P = Post
     return {'id': 0, 'name': OFFICIAL['name'], 'role': 'official', 'role_label': 'Official page',
-            'area': 'Kenya', 'bio': 'News, tips and offers from the CircularAI team.',
-            'avatar': None, 'followers': 0, 'following': 0, 'posts': P.objects.filter(official=True, removed=False).count(),
+            'area': 'Kenya', 'bio': official_page().bio, 'avatar': _url(request, official_page().avatar), 'followers': 0, 'following': 0, 'posts': P.objects.filter(official=True, removed=False).count(),
             'likes': Like.objects.filter(post__official=True).count(),
             'views': sum(P.objects.filter(official=True).values_list('views', flat=True)),
             'me': False, 'is_following': False, 'online': False,
@@ -237,10 +248,46 @@ def create_post(user, caption, files, cta_label='', cta_url=''):
     imgs = [clean_image(f) for f in files]
     p = Post.objects.create(
         author=user, caption=caption, official=staff,
+        status='published' if (not staff or user.role == 'admin') else 'pending',
         cta_label=cta_label[:30] if staff else '', cta_url=cta_url[:200] if staff else '')
     for i, im in enumerate(imgs):
         PostPhoto.objects.create(post=p, image=im, position=i)
+    if p.status == 'pending':  # tell every admin there is something to approve
+        for a in User.objects.filter(role='admin', is_active=True):
+            _notify(a, f'{user.name} wants to post on the CircularAI page', '/social/circularai/#review')
     return p
+
+
+def pending_for(user):
+    """Official posts waiting for approval: all of them for admins, the person's own for other staff."""
+    if user.role not in STAFF_ROLES:
+        return []
+    qs = Post.objects.filter(official=True, status='pending', removed=False).select_related('author')
+    if user.role != 'admin':
+        qs = qs.filter(author=user)
+    return list(qs.order_by('created'))
+
+
+def review_post(admin, post, approve):
+    if admin.role != 'admin' or post.status != 'pending':
+        raise ValidationError('Only an admin can review a waiting post.')
+    post.status = 'published' if approve else 'rejected'
+    post.save(update_fields=['status'])
+    if post.author_id != admin.pk:
+        _notify(post.author, 'Your CircularAI post was ' + ('approved and is live' if approve else 'not approved'),
+                '/social/circularai/')
+
+
+def update_official(admin, bio=None, avatar=None):
+    if admin.role != 'admin':
+        raise ValidationError('Only an admin can edit the official page.')
+    pg = official_page()
+    if bio is not None:
+        pg.bio = bio.strip()[:300]
+    if avatar:
+        pg.avatar = clean_image(avatar, square=400)
+    pg.save()
+    return pg
 
 
 def set_avatar(user, f):

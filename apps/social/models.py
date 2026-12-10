@@ -27,6 +27,9 @@ class Post(models.Model):
     cta_url = models.CharField(max_length=200, blank=True)  # official only: a path on this site
     views = models.PositiveIntegerField(default=0)
     removed = models.BooleanField(default=False)  # hidden by the owner or by support
+    # official posts by staff other than admins wait here until an admin approves them
+    status = models.CharField(max_length=10, default='published',
+                              choices=[('published', 'Published'), ('pending', 'Waiting for approval'), ('rejected', 'Rejected')])
     created = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
@@ -94,3 +97,10 @@ class Report(models.Model):
 
     class Meta:
         ordering = ['-created']
+
+
+class OfficialPage(models.Model):
+    """The single CircularAI page: its picture and description, edited by admins."""
+    avatar = models.ImageField(upload_to='avatars/', blank=True)
+    bio = models.CharField(max_length=300, blank=True)
+    updated = models.DateTimeField(auto_now=True)
