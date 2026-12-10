@@ -1,0 +1,297 @@
+"""Rules and JSON shapes for the Social tab, shared by the website and the mobile API.
+
+Privacy rules (kept in ONE place so web and app can never disagree):
+  * staff accounts never get a personal profile: their posts appear as the single CircularAI page
+  * a member who hid their profile, or who blocked / was blocked by the viewer, is invisible
+  * no email, phone or exact position is ever shown
+"""
+
+import io
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
+from django.db.models import Count, F, Q
+from django.utils import timezone
+from apps.accounts.models import STAFF_ROLES, User
+from .models import Block, Comment, Follow, Like, Post, PostPhoto, SocialProfile
+
+MAX_PHOTOS = 4
+MAX_BYTES = 6 * 1024 * 1024
+OFFICIAL = {'name': 'CircularAI', 'handle': 'circularai'}
+
+
+# ------------------------------------------------------------------ images
+def clean_image(f, square=None, longest=1280):
+    """Check an upload really is a picture, fix its rotation, drop metadata, shrink it, return a JPEG file."""
+    from PIL import Image, ImageOps
+
+    if f.size > MAX_BYTES:
+        raise ValidationError('That photo is too large (6 MB at most).')
+    try:
+        im = Image.open(f)
+        im.load()
+    except Exception:
+        raise ValidationError('That file is not a picture.')
+    im = ImageOps.exif_transpose(im).convert('RGB')
+    if square:
+        im = ImageOps.fit(im, (square, square))
+    else:
+        im.thumbnail((longest, longest))
+    out = io.BytesIO()
+    im.save(out, 'JPEG', quality=82, optimize=True)  # re-encoding also removes EXIF / GPS data
+    return ContentFile(out.getvalue(), name='p.jpg')
+
+
+# ------------------------------------------------------------------ who can see whom
+def profile_of(user):
+    p, _ = SocialProfile.objects.get_or_create(user=user)
+    return p
+
+
+def blocked_ids(viewer):
+    """Ids the viewer must not see (either direction of a block)."""
+    if not viewer or not viewer.is_authenticated:
+        return set()
+    rows = Block.objects.filter(Q(blocker=viewer) | Q(blocked=viewer)).values_list(
+        'blocker_id', 'blocked_id'
+    )
+    return {i for pair in rows for i in pair} - {viewer.pk}
+
+
+def can_view_user(viewer, target):
+    if target.role in STAFF_ROLES or not target.is_active:
+        return False
+    if viewer.is_authenticated and viewer.pk == target.pk:
+        return True
+    if not viewer.is_authenticated:
+        return False
+    if target.pk in blocked_ids(viewer):
+        return False
+    return not profile_of(target).hidden
+
+
+def visible_posts(viewer):
+    """Posts this viewer may see: official ones, plus members' posts unless hidden / blocked."""
+    qs = Post.objects.filter(removed=False).select_related('author', 'author__social')
+    if not viewer.is_authenticated:
+        return qs.filter(official=True)
+    qs = qs.exclude(author_id__in=blocked_ids(viewer))
+    return qs.filter(
+        Q(official=True)
+        | Q(author=viewer)
+        | (Q(author__is_active=True, official=False) & ~Q(author__social__hidden=True))
+    ).exclude(Q(official=False) & Q(author__role__in=STAFF_ROLES))
+
+
+def feed(viewer, tab='foryou', before=None, size=12):
+    qs = visible_posts(viewer)
+    if tab == 'following' and viewer.is_authenticated:
+        ids = Follow.objects.filter(follower=viewer).values_list('following_id', flat=True)
+        qs = qs.filter(Q(author_id__in=list(ids)) | Q(official=True))
+    if before:
+        qs = qs.filter(pk__lt=before)
+    return _annotate(qs)[:size]
+
+
+def _annotate(qs):
+    return qs.annotate(n_likes=Count('likes', distinct=True),
+                       n_comments=Count('comments', filter=Q(comments__removed=False), distinct=True))
+
+
+def pinned(viewer):
+    return list(_annotate(visible_posts(viewer).filter(official=True))[:2])
+
+
+# ------------------------------------------------------------------ JSON shapes
+def _url(request, f):
+    if not f:
+        return None
+    return request.build_absolute_uri(f.url) if request.GET.get('abs') or request.META.get(
+        'HTTP_AUTHORIZATION') else f.url
+
+
+def author_json(request, post_or_user, official=False):
+    if official:
+        return {'id': 0, 'name': OFFICIAL['name'], 'handle': OFFICIAL['handle'], 'official': True,
+                'role': 'official', 'avatar': None, 'area': 'Kenya'}
+    u = post_or_user
+    p = profile_of(u)
+    return {'id': u.pk, 'name': u.name, 'handle': str(u.pk), 'official': False, 'role': u.role,
+            'area': u.area, 'avatar': _url(request, p.avatar)}
+
+
+def post_json(request, p):
+    me = request.user
+    liked = me.is_authenticated and Like.objects.filter(post=p, user=me).exists()
+    return {
+        'id': p.pk,
+        'author': author_json(request, p.author, p.official),
+        'caption': p.caption,
+        'photos': [_url(request, x.image) for x in p.photos.all()],
+        'likes': getattr(p, 'n_likes', None) if hasattr(p, 'n_likes') else p.likes.count(),
+        'comments': getattr(p, 'n_comments', None) if hasattr(p, 'n_comments')
+        else p.comments.filter(removed=False).count(),
+        'views': p.views,
+        'liked': bool(liked),
+        'official': p.official,
+        'pinned': p.official,
+        'cta': {'label': p.cta_label, 'url': p.cta_url} if p.official and p.cta_url else None,
+        'mine': me.is_authenticated and p.author_id == me.pk and not p.official,
+        'created': p.created.isoformat(),
+    }
+
+
+def comment_json(request, c):
+    return {'id': c.pk, 'user': author_json(request, c.user), 'body': c.body,
+            'created': c.created.isoformat(),
+            'mine': request.user.is_authenticated and c.user_id == request.user.pk}
+
+
+def shop(request, u):
+    """Links from a profile to that person's side of the marketplace, by role."""
+    out = []
+    if u.role == 'generator':
+        from apps.marketplace.models import Listing
+        for l in Listing.objects.filter(owner=u, status='open').select_related('material')[:6]:
+            out.append({'title': f'{l.material.name} · {l.kg} kg', 'sub': l.area,
+                        'url': f'/marketplace/{l.pk}/', 'kind': 'listing'})
+        label = 'Open the marketplace'
+    elif u.role == 'manufacturer':
+        firm = getattr(u, 'firm', None)
+        if firm:
+            out.append({'title': firm.name, 'sub': f'Serves {firm.radius_km} km around {firm.area}',
+                        'url': f'/firms/{firm.pk}/', 'kind': 'firm'})
+            for pr in firm.products.filter(active=True)[:6]:
+                out.append({'title': pr.name, 'sub': f'KES {pr.price:,}', 'url': f'/products/{pr.pk}/',
+                            'kind': 'product'})
+        label = 'Browse reusable products'
+    elif u.role == 'collector':
+        out.append({'title': f'Collects around {u.area}', 'sub': 'See waste ready to be picked up',
+                    'url': f'/marketplace/?area={u.area}', 'kind': 'area'})
+        label = 'Open the marketplace'
+    else:  # buyer
+        out.append({'title': f'Buys around {u.area}', 'sub': 'Recyclables available nearby',
+                    'url': f'/marketplace/?area={u.area}', 'kind': 'area'})
+        label = 'Open the marketplace'
+    return {'label': label, 'items': out}
+
+
+def profile_json(request, u):
+    p = profile_of(u)
+    me = request.user
+    posts = visible_posts(request.user).filter(author=u, official=False)
+    return {
+        'id': u.pk, 'name': u.name, 'role': u.role, 'role_label': u.get_role_display(),
+        'area': u.area, 'bio': p.bio, 'avatar': _url(request, p.avatar),
+        'joined': u.date_joined.isoformat(),
+        'followers': Follow.objects.filter(following=u).count(),
+        'following': Follow.objects.filter(follower=u).count(),
+        'posts': posts.count(),
+        'likes': Like.objects.filter(post__in=posts).count(),
+        'views': sum(posts.values_list('views', flat=True)),
+        'me': me.is_authenticated and me.pk == u.pk,
+        'is_following': me.is_authenticated and Follow.objects.filter(follower=me, following=u).exists(),
+        'online': u.is_online,
+        'shop': shop(request, u),
+        'can_chat': _can_chat(me, u),
+    }
+
+
+def official_json(request):
+    P = Post
+    return {'id': 0, 'name': OFFICIAL['name'], 'role': 'official', 'role_label': 'Official page',
+            'area': 'Kenya', 'bio': 'News, tips and offers from the CircularAI team.',
+            'avatar': None, 'followers': 0, 'following': 0, 'posts': P.objects.filter(official=True, removed=False).count(),
+            'likes': Like.objects.filter(post__official=True).count(),
+            'views': sum(P.objects.filter(official=True).values_list('views', flat=True)),
+            'me': False, 'is_following': False, 'online': False,
+            'shop': {'label': 'Start recycling', 'items': [
+                {'title': 'Scan your waste', 'sub': 'AI tells you what it is worth', 'url': '/scan/', 'kind': 'link'},
+                {'title': 'Marketplace', 'sub': 'Buy and sell sorted recyclables', 'url': '/marketplace/', 'kind': 'link'},
+                {'title': 'Reusable products', 'sub': 'Made from recycled material', 'url': '/products/', 'kind': 'link'}]},
+            'can_chat': False, 'official': True}
+
+
+def _can_chat(me, u):
+    if not me.is_authenticated or me.pk == u.pk:
+        return False
+    try:
+        from apps.chat.relations import can_chat
+        return bool(can_chat(me, u))
+    except Exception:
+        return False
+
+
+# ------------------------------------------------------------------ actions
+def create_post(user, caption, files, cta_label='', cta_url=''):
+    caption = (caption or '').strip()[:500]
+    files = list(files)[:MAX_PHOTOS]
+    if not caption and not files:
+        raise ValidationError('Write something or add a photo.')
+    if user.role not in STAFF_ROLES and not files:
+        raise ValidationError('Add at least one photo.')
+    staff = user.role in STAFF_ROLES
+    if staff and cta_url and not cta_url.startswith('/'):
+        raise ValidationError('The button link must be a page on this site, like /marketplace/.')
+    imgs = [clean_image(f) for f in files]
+    p = Post.objects.create(
+        author=user, caption=caption, official=staff,
+        cta_label=cta_label[:30] if staff else '', cta_url=cta_url[:200] if staff else '')
+    for i, im in enumerate(imgs):
+        PostPhoto.objects.create(post=p, image=im, position=i)
+    return p
+
+
+def set_avatar(user, f):
+    p = profile_of(user)
+    p.avatar = clean_image(f, square=400)
+    p.save(update_fields=['avatar'])
+    return p
+
+
+def count_view(request, post):
+    """One view per person per post per 6 hours (guests are counted by address)."""
+    who = request.user.pk if request.user.is_authenticated else request.META.get('REMOTE_ADDR', '?')
+    if request.user.is_authenticated and request.user.pk == post.author_id:
+        return
+    if cache.add(f'sv:{post.pk}:{who}', 1, 6 * 3600):
+        Post.objects.filter(pk=post.pk).update(views=F('views') + 1)
+        post.views += 1
+
+
+def toggle_like(user, post):
+    obj, made = Like.objects.get_or_create(post=post, user=user)
+    if not made:
+        obj.delete()
+    elif post.author_id != user.pk and not post.official:
+        _notify(post.author, f'{user.name} liked your post', f'/social/post/{post.pk}/')
+    return made
+
+
+def add_comment(user, post, body):
+    body = (body or '').strip()[:300]
+    if not body:
+        raise ValidationError('Write a comment first.')
+    c = Comment.objects.create(post=post, user=user, body=body)
+    if post.author_id != user.pk and not post.official:
+        _notify(post.author, f'{user.name} commented: {body[:60]}', f'/social/post/{post.pk}/')
+    return c
+
+
+def toggle_follow(user, target):
+    if user.pk == target.pk:
+        raise ValidationError('You cannot follow yourself.')
+    obj, made = Follow.objects.get_or_create(follower=user, following=target)
+    if not made:
+        obj.delete()
+    else:
+        _notify(target, f'{user.name} started following you', f'/social/u/{user.pk}/')
+    return made
+
+
+def _notify(user, title, url):
+    try:
+        from apps.core.audit import notify
+        notify(user, title, '', url)
+    except Exception:
+        pass

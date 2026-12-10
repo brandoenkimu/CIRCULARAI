@@ -11,6 +11,7 @@ import 'more.dart';
 import 'orders.dart';
 import 'pickups.dart';
 import 'scan.dart';
+import 'social.dart';
 
 class _Tab {
   final String label;
@@ -59,6 +60,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   List<_Tab> _tabs(Session s) {
     final chat = _Tab('Chat', Icons.chat_bubble_outline, Icons.chat_bubble, () => const ChatTab(), badge: 'chat');
+    final social = _Tab('Social', Icons.groups_outlined, Icons.groups, () => const SocialTab());
     final more = _Tab('More', Icons.menu_rounded, Icons.menu_open_rounded, () => const MoreTab());
     final home = _Tab('Home', Icons.home_outlined, Icons.home_rounded, () => DashboardTab(onGo: _go));
     if (s.isCollector) {
@@ -66,6 +68,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         home,
         _Tab('Jobs', Icons.local_shipping_outlined, Icons.local_shipping, () => const JobsTab()),
         _Tab('Route', Icons.route_outlined, Icons.route, () => const RouteTab()),
+        social,
         chat,
         more,
       ];
@@ -75,6 +78,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         home,
         _Tab('Scan', Icons.center_focus_strong_outlined, Icons.center_focus_strong, () => const ScanTab()),
         _Tab('Sell', Icons.sell_outlined, Icons.sell, () => const MyListingsTab()),
+        social,
         chat,
         more,
       ];
@@ -83,6 +87,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       home,
       _Tab('Market', Icons.storefront_outlined, Icons.storefront, () => const MarketTab()),
       _Tab('Orders', Icons.receipt_long_outlined, Icons.receipt_long, () => const OrdersTab()),
+      social,
       chat,
       more,
     ];
@@ -110,6 +115,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: _go,
+        labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected, // six tabs fit better this way
         destinations: [
           for (final t in tabs)
             NavigationDestination(

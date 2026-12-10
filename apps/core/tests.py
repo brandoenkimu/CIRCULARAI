@@ -1119,7 +1119,7 @@ class Phase5Tests(Base):
         self.assertEqual(len(mail.outbox), 2)
         import re
 
-        code = re.search(r'code is (\d{6})', mail.outbox[1].body).group(1)
+        code = re.search(r'Your code: (\d{6})', mail.outbox[1].body).group(1)
         r = c.post('/login/code/', {'d': list(code)})
         self.assertEqual(r.status_code, 302)
         self.assertIn('/console/', r.url)

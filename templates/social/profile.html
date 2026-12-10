@@ -1,0 +1,50 @@
+{% extends "social/_layout.html" %}
+{% block title %}{{ p.name }}{% endblock %}
+{% block social %}
+  <div class="soc-wrap">
+    <section class="soc-head card"><div class="card-body">
+      <div class="d-flex gap-3 align-items-center flex-wrap">
+        <div class="soc-ava soc-ava-xl" data-ava="{{ p.avatar|default:'' }}" data-name="{{ p.name }}" {% if official %}data-official="1"{% endif %}></div>
+        <div class="flex-grow-1">
+          <h1 class="h3 mb-0">{{ p.name }}{% if official %} <span class="badge badge-soft" title="Official account">✓ Official</span>{% endif %}</h1>
+          <div class="text-secondary small">{{ p.role_label }} · {{ p.area }}{% if p.online %} · <span class="text-success">online</span>{% endif %}</div>
+          <div class="soc-stats my-2"><span><b>{{ p.following }}</b> Following</span><span><b>{{ p.followers }}</b> Followers</span><span><b>{{ p.likes }}</b> Likes</span><span><b>{{ p.views }}</b> Views</span></div>
+          <div id="bio">{{ p.bio }}</div>
+        </div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap mt-3" id="actions">
+        {% if p.me %}
+          <button class="btn btn-accent" id="editBtn" type="button">Edit profile</button>
+          <button class="btn btn-ghost" id="newPostBtn" type="button">New post</button>
+        {% elif not official %}
+          <button class="btn btn-accent" id="followBtn" data-uid="{{ p.id }}" type="button">{% if p.is_following %}Following{% else %}Follow{% endif %}</button>
+          {% if p.can_chat %}<a class="btn btn-ghost" href="{% url 'chat-start' p.id %}">Message</a>{% endif %}
+          <div class="dropdown"><button class="btn btn-ghost" data-bs-toggle="dropdown" aria-label="More" type="button">⋯</button>
+            <ul class="dropdown-menu"><li><button class="dropdown-item" data-act="block" data-uid="{{ p.id }}" type="button">Block</button></li>
+              <li><button class="dropdown-item" data-act="report-user" data-uid="{{ p.id }}" type="button">Report</button></li></ul></div>
+        {% endif %}
+      </div>
+    </div></section>
+    {% if p.shop.items or not p.me %}
+    <section class="card my-3"><div class="card-body">
+      <div class="d-flex justify-content-between align-items-center mb-2"><h2 class="h6 mb-0">{% if official %}Get started{% else %}Marketplace{% endif %}</h2></div>
+      <div class="soc-shop">
+        {% for i in p.shop.items %}<a href="{{ i.url }}"><b>{{ i.title }}</b><small>{{ i.sub }}</small></a>{% endfor %}
+        {% if not p.shop.items %}<a href="/marketplace/"><b>{{ p.shop.label }}</b><small>Nothing listed right now</small></a>{% endif %}
+      </div></div></section>
+    {% endif %}
+    <div id="feed" data-source="static"></div>
+    {{ items|json_script:"sdata" }}
+  </div>
+  {% if p.me %}
+    {% include "social/_composer.html" %}
+    <div class="modal fade" id="editor" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><form class="modal-content" id="editForm">
+      <div class="modal-header"><h2 class="h5 modal-title">Edit profile</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body vstack gap-3">
+        <div><label class="form-label small" for="eAva">Profile picture</label><input class="form-control" type="file" id="eAva" name="avatar" accept="image/*"></div>
+        <div><label class="form-label small" for="eBio">Bio</label><input class="form-control" id="eBio" name="bio" maxlength="160" value="{{ p.bio }}"></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" id="eHide" name="hidden"><label class="form-check-label" for="eHide">Hide my profile and posts from other members</label></div>
+        <div class="text-danger small" id="eErr" role="alert"></div>
+      </div><div class="modal-footer"><button class="btn btn-accent">Save</button></div></form></div></div>
+  {% endif %}
+{% endblock %}

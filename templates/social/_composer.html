@@ -1,0 +1,23 @@
+{% if user.is_authenticated %}
+<div class="modal fade" id="composer" tabindex="-1" aria-labelledby="composerT" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><form class="modal-content" id="composeForm" enctype="multipart/form-data">
+    <div class="modal-header"><h2 class="h5 modal-title" id="composerT">{% if staff %}Official post{% else %}New post{% endif %}</h2>
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body vstack gap-3">
+      <div><label class="form-label small" for="cPhotos">Photos (up to 4{% if not staff %}, at least 1{% endif %})</label>
+        <input class="form-control" type="file" id="cPhotos" name="photos" accept="image/*" multiple {% if not staff %}required{% endif %}>
+        <div class="soc-prev" id="cPrev"></div></div>
+      <div><label class="form-label small" for="cCap">Caption</label>
+        <textarea class="form-control" id="cCap" name="caption" rows="3" maxlength="500" placeholder="Say something about your post"></textarea></div>
+      {% if staff %}
+        <div class="row g-2"><div class="col-5"><label class="form-label small" for="cBtn">Button text</label>
+          <input class="form-control" id="cBtn" name="cta_label" maxlength="30" placeholder="Scan now"></div>
+          <div class="col-7"><label class="form-label small" for="cUrl">Button link (page on this site)</label>
+          <input class="form-control" id="cUrl" name="cta_url" maxlength="200" placeholder="/scan/"></div></div>
+      {% endif %}
+      <div class="text-danger small" id="cErr" role="alert"></div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-accent" id="cGo">Post</button></div>
+  </form></div>
+</div>
+{% endif %}

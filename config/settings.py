@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     'apps.firms',
     'apps.trust',
     'apps.staff',
+    'apps.social',
     'apps.api',
 ]
 MIDDLEWARE = [

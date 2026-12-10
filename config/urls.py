@@ -22,6 +22,7 @@ urlpatterns = [
     path('', include('apps.firms.urls')),
     path('', include('apps.trust.urls')),
     path('', include('apps.staff.urls')),
+    path('', include('apps.social.urls')),
     path('api/v1/', include('apps.api.urls')),
     path('', include('apps.core.urls')),
 ]

@@ -36,6 +36,7 @@
                 <a class="ddi" href="{% url 'how' %}#buyers"><span class="ddic">{% icon 'box' %}</span><span><b>For recyclers</b><small>Verified supply, M-Pesa checkout</small></span></a></div></li>
               <li><a class="navlink {% if u == 'how' %}on{% endif %}"
                      href="{% url 'how' %}">{% tr 'How it works' %}</a></li>
+              <li><a class="navlink {% if 'social' in u %}on{% endif %}" href="{% url 'social' %}">Social</a></li>
               <li class="dropdown hov">
                 <button class="navlink dropdown-toggle {% if u == 'support' or u == 'terms' %}on{% endif %}"
                         data-bs-toggle="dropdown"

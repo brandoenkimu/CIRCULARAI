@@ -40,7 +40,7 @@
     const every = Math.ceil(n / 7);
     hist.concat(fc).forEach((p, i) => {
       if (i % every && i !== n - 1) return;
-      const t = el('text', { x: x(i), y: H - 12, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--mut)' }, svg);
+      const t = el('text', { x: x(i), y: H - 12, 'text-anchor': i === n - 1 ? 'end' : i === 0 ? 'start' : 'middle', 'font-size': 10, fill: 'var(--mut)' }, svg);
       t.textContent = p[0].replace(' 20', " '");
     });
     const hl = hist.length - 1;

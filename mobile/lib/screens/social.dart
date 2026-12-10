@@ -1,0 +1,711 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../core/api.dart';
+import '../core/session.dart';
+import 'chat.dart';
+
+/// Social tab: a feed of member photo posts plus the official CircularAI page, member profiles,
+/// comments, likes, follows. Same rules as the website (they share one server-side service).
+
+void _toast(BuildContext c, String m) =>
+    ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));
+
+class SocialAvatar extends StatelessWidget {
+  final Map<String, dynamic> who; // {name, avatar, official}
+  final double size;
+  const SocialAvatar(this.who, {super.key, this.size = 40});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final url = who['avatar'] as String?;
+    final official = who['official'] == true;
+    final name = (who['name'] ?? '?').toString().trim();
+    Widget inner;
+    if (url != null && url.isNotEmpty) {
+      inner = Image.network(url, fit: BoxFit.cover, width: size, height: size,
+          errorBuilder: (_, __, ___) => Text(name.isEmpty ? '?' : name[0].toUpperCase()));
+    } else {
+      inner = Text(official ? 'CA' : (name.isEmpty ? '?' : name[0].toUpperCase()),
+          style: TextStyle(fontWeight: FontWeight.w700, color: cs.onPrimary, fontSize: size * 0.4));
+    }
+    return Container(
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: cs.primary),
+      child: inner,
+    );
+  }
+}
+
+// ----------------------------------------------------------------- feed
+class SocialTab extends StatefulWidget {
+  const SocialTab({super.key});
+  @override
+  State<SocialTab> createState() => _SocialTabState();
+}
+
+class _SocialTabState extends State<SocialTab> with SingleTickerProviderStateMixin {
+  late final TabController _tc = TabController(length: 2, vsync: this);
+  @override
+  void dispose() {
+    _tc.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Session.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Social'),
+        actions: [
+          IconButton(
+            tooltip: 'CircularAI official page',
+            icon: const Icon(Icons.verified_outlined),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SocialProfileScreen(official: true))),
+          ),
+          IconButton(
+            tooltip: 'My profile',
+            icon: const Icon(Icons.account_circle_outlined),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SocialProfileScreen(uid: s.user?['id'] as int?))),
+          ),
+        ],
+        bottom: TabBar(controller: _tc, tabs: const [Tab(text: 'For you'), Tab(text: 'Following')]),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        icon: const Icon(Icons.add_a_photo_outlined),
+        label: const Text('Post'),
+        onPressed: () async {
+          final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const ComposeScreen()));
+          if (ok == true && mounted) setState(() {});
+        },
+      ),
+      body: TabBarView(controller: _tc, children: const [FeedList(tab: 'foryou'), FeedList(tab: 'following')]),
+    );
+  }
+}
+
+class FeedList extends StatefulWidget {
+  final String tab;
+  const FeedList({super.key, required this.tab});
+  @override
+  State<FeedList> createState() => _FeedListState();
+}
+
+class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin {
+  final List<Map<String, dynamic>> _posts = [];
+  bool _loading = true, _more = true;
+  String? _error;
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load(reset: true));
+  }
+
+  Future<void> _load({bool reset = false}) async {
+    final s = Session.read(context);
+    if (reset) {
+      _posts.clear();
+      _more = true;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final q = {'tab': widget.tab, if (!reset && _posts.isNotEmpty) 'before': '${_posts.last['id']}'};
+      final r = await s.api.get('social/feed/', query: q);
+      final list = (r['posts'] as List? ?? []).cast<Map<String, dynamic>>();
+      final pin = reset ? (r['pinned'] as List? ?? []).cast<Map<String, dynamic>>() : <Map<String, dynamic>>[];
+      final ids = pin.map((e) => e['id']).toSet();
+      if (mounted) {
+        setState(() {
+          _posts.addAll(pin);
+          _posts.addAll(list.where((e) => !ids.contains(e['id'])));
+          _more = list.length >= 12;
+        });
+      }
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    if (_error != null && _posts.isEmpty) {
+      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(_error!), TextButton(onPressed: () => _load(reset: true), child: const Text('Try again'))]));
+    }
+    if (_loading && _posts.isEmpty) return const Center(child: CircularProgressIndicator());
+    if (_posts.isEmpty) return const Center(child: Text('No posts yet. Be the first to post!'));
+    return RefreshIndicator(
+      onRefresh: () => _load(reset: true),
+      child: ListView.builder(
+        padding: const EdgeInsets.only(bottom: 90),
+        itemCount: _posts.length + (_more ? 1 : 0),
+        itemBuilder: (c, i) {
+          if (i == _posts.length) {
+            if (!_loading) WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+            return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
+          }
+          return PostCard(post: _posts[i], onRemoved: () => setState(() => _posts.removeAt(i)));
+        },
+      ),
+    );
+  }
+}
+
+// ----------------------------------------------------------------- post card
+class PostCard extends StatefulWidget {
+  final Map<String, dynamic> post;
+  final VoidCallback? onRemoved;
+  final bool detail;
+  const PostCard({super.key, required this.post, this.onRemoved, this.detail = false});
+  @override
+  State<PostCard> createState() => _PostCardState();
+}
+
+class _PostCardState extends State<PostCard> {
+  Map<String, dynamic> get p => widget.post;
+  int _page = 0;
+
+  Future<void> _like() async {
+    final s = Session.read(context);
+    try {
+      final r = await s.api.post('social/post/${p['id']}/like/');
+      setState(() {
+        p['liked'] = r['liked'];
+        p['likes'] = r['likes'];
+      });
+    } on ApiException catch (e) {
+      if (mounted) _toast(context, e.message);
+    }
+  }
+
+  void _openAuthor() {
+    final a = p['author'] as Map<String, dynamic>;
+    Navigator.push(context, MaterialPageRoute(
+        builder: (_) => a['official'] == true ? const SocialProfileScreen(official: true) : SocialProfileScreen(uid: a['id'] as int)));
+  }
+
+  Future<void> _menu(String v) async {
+    final s = Session.read(context);
+    try {
+      if (v == 'delete') {
+        await s.api.post('social/post/${p['id']}/delete/');
+        widget.onRemoved?.call();
+        if (widget.detail && mounted) Navigator.pop(context);
+      } else if (v == 'report') {
+        final why = await _ask(context, 'What is wrong with this post?');
+        if (why == null || why.isEmpty) return;
+        await s.api.post('social/report/', body: {'kind': 'post', 'id': p['id'], 'reason': why});
+        if (mounted) _toast(context, 'Thanks. Our team will review it.');
+      } else if (v == 'block') {
+        await s.api.post('social/u/${(p['author'] as Map)['id']}/block/');
+        widget.onRemoved?.call();
+        if (mounted) _toast(context, 'Blocked.');
+      }
+    } on ApiException catch (e) {
+      if (mounted) _toast(context, e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = p['author'] as Map<String, dynamic>;
+    final photos = (p['photos'] as List).cast<String>();
+    final cta = p['cta'] as Map<String, dynamic>?;
+    final mine = p['mine'] == true;
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ListTile(
+          onTap: _openAuthor,
+          leading: SocialAvatar(a),
+          title: Text('${a['name']}${a['official'] == true ? ' ✓' : ''}', style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text('${a['role'] == 'official' ? 'Official' : a['role']} · ${a['area']}'),
+          trailing: PopupMenuButton<String>(
+            onSelected: _menu,
+            itemBuilder: (_) => [
+              if (mine) const PopupMenuItem(value: 'delete', child: Text('Delete')),
+              if (!mine) const PopupMenuItem(value: 'report', child: Text('Report')),
+              if (!mine && a['official'] != true) const PopupMenuItem(value: 'block', child: Text('Block')),
+            ],
+          ),
+        ),
+        if (photos.isNotEmpty)
+          GestureDetector(
+            onTap: widget.detail ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => PostScreen(id: p['id'] as int))),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: Stack(children: [
+                PageView(
+                  onPageChanged: (i) => setState(() => _page = i),
+                  children: [for (final u in photos) Container(color: Colors.black, child: Image.network(u, fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined))))],
+                ),
+                if (photos.length > 1)
+                  Positioned(right: 10, top: 10, child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
+                    child: Text('${_page + 1}/${photos.length}', style: const TextStyle(color: Colors.white, fontSize: 12)))),
+              ]),
+            ),
+          ),
+        if ((p['caption'] as String).isNotEmpty)
+          Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 0), child: Text(p['caption'] as String)),
+        if (cta != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+            child: FilledButton.tonal(
+              onPressed: () async {
+                final base = Session.read(context).baseUrl.replaceAll(RegExp(r'/+$'), '');
+                await launchUrl(Uri.parse('$base${cta['url']}'), mode: LaunchMode.externalApplication);
+              },
+              child: Text((cta['label'] as String).isEmpty ? 'Learn more' : cta['label'] as String),
+            ),
+          ),
+        Row(children: [
+          TextButton.icon(
+            onPressed: _like,
+            icon: Icon(p['liked'] == true ? Icons.favorite : Icons.favorite_border, color: p['liked'] == true ? Colors.red : null),
+            label: Text('${p['likes']}'),
+          ),
+          TextButton.icon(
+            onPressed: widget.detail ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => PostScreen(id: p['id'] as int))),
+            icon: const Icon(Icons.chat_bubble_outline),
+            label: Text('${p['comments']}'),
+          ),
+          const Spacer(),
+          Padding(padding: const EdgeInsets.only(right: 12), child: Row(children: [
+            const Icon(Icons.visibility_outlined, size: 18), const SizedBox(width: 4), Text('${p['views']}')])),
+        ]),
+      ]),
+    );
+  }
+}
+
+Future<String?> _ask(BuildContext context, String title) {
+  final c = TextEditingController();
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: TextField(controller: c, maxLength: 200, autofocus: true),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Send')),
+      ],
+    ),
+  );
+}
+
+// ----------------------------------------------------------------- post detail + comments
+class PostScreen extends StatefulWidget {
+  final int id;
+  const PostScreen({super.key, required this.id});
+  @override
+  State<PostScreen> createState() => _PostScreenState();
+}
+
+class _PostScreenState extends State<PostScreen> {
+  Map<String, dynamic>? _post;
+  List<Map<String, dynamic>> _comments = [];
+  String? _error;
+  final _body = TextEditingController();
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _body.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await Session.read(context).api.get('social/post/${widget.id}/');
+      if (!mounted) return;
+      setState(() {
+        _post = r['post'] as Map<String, dynamic>;
+        _comments = (r['comments'] as List).cast<Map<String, dynamic>>();
+      });
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+  }
+
+  Future<void> _send() async {
+    final t = _body.text.trim();
+    if (t.isEmpty || _sending) return;
+    setState(() => _sending = true);
+    try {
+      final r = await Session.read(context).api.post('social/post/${widget.id}/comment/', body: {'body': t});
+      _body.clear();
+      setState(() {
+        _comments.add(r['comment'] as Map<String, dynamic>);
+        _post!['comments'] = (_post!['comments'] as int) + 1;
+      });
+    } on ApiException catch (e) {
+      if (mounted) _toast(context, e.message);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _del(Map<String, dynamic> c) async {
+    try {
+      await Session.read(context).api.post('social/comment/${c['id']}/delete/');
+      setState(() => _comments.remove(c));
+    } on ApiException catch (e) {
+      if (mounted) _toast(context, e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Post')),
+      body: _error != null
+          ? Center(child: Text(_error!))
+          : _post == null
+              ? const Center(child: CircularProgressIndicator())
+              : Column(children: [
+                  Expanded(
+                    child: ListView(children: [
+                      PostCard(post: _post!, detail: true),
+                      const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text('Comments', style: TextStyle(fontWeight: FontWeight.w700))),
+                      if (_comments.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No comments yet.')),
+                      for (final c in _comments)
+                        ListTile(
+                          leading: SocialAvatar(c['user'] as Map<String, dynamic>, size: 34),
+                          title: Text((c['user'] as Map)['name'] as String, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: Text(c['body'] as String),
+                          trailing: c['mine'] == true ? IconButton(icon: const Icon(Icons.close), onPressed: () => _del(c)) : null,
+                        ),
+                    ]),
+                  ),
+                  SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                      child: Row(children: [
+                        Expanded(child: TextField(controller: _body, maxLength: 300, decoration: const InputDecoration(hintText: 'Add a comment', counterText: ''), onSubmitted: (_) => _send())),
+                        IconButton(onPressed: _sending ? null : _send, icon: const Icon(Icons.send)),
+                      ]),
+                    ),
+                  ),
+                ]),
+    );
+  }
+}
+
+// ----------------------------------------------------------------- profile
+class SocialProfileScreen extends StatefulWidget {
+  final int? uid;
+  final bool official;
+  const SocialProfileScreen({super.key, this.uid, this.official = false});
+  @override
+  State<SocialProfileScreen> createState() => _SocialProfileScreenState();
+}
+
+class _SocialProfileScreenState extends State<SocialProfileScreen> {
+  Map<String, dynamic>? _p;
+  List<Map<String, dynamic>> _posts = [];
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final path = widget.official ? 'social/official/' : 'social/u/${widget.uid}/';
+      final r = await Session.read(context).api.get(path);
+      if (!mounted) return;
+      setState(() {
+        _p = r['profile'] as Map<String, dynamic>;
+        _posts = (r['posts'] as List).cast<Map<String, dynamic>>();
+      });
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+  }
+
+  Future<void> _follow() async {
+    try {
+      final r = await Session.read(context).api.post('social/u/${_p!['id']}/follow/');
+      setState(() {
+        _p!['is_following'] = r['following'];
+        _p!['followers'] = (_p!['followers'] as int) + (r['following'] == true ? 1 : -1);
+      });
+    } on ApiException catch (e) {
+      if (mounted) _toast(context, e.message);
+    }
+  }
+
+  Future<void> _more(String v) async {
+    final s = Session.read(context);
+    try {
+      if (v == 'block') {
+        await s.api.post('social/u/${_p!['id']}/block/');
+        if (mounted) Navigator.pop(context);
+      } else {
+        final why = await _ask(context, 'What is wrong with this profile?');
+        if (why == null || why.isEmpty) return;
+        await s.api.post('social/report/', body: {'kind': 'user', 'id': _p!['id'], 'reason': why});
+        if (mounted) _toast(context, 'Thanks. Our team will review it.');
+      }
+    } on ApiException catch (e) {
+      if (mounted) _toast(context, e.message);
+    }
+  }
+
+  Future<void> _open(String path) async {
+    final base = Session.read(context).baseUrl.replaceAll(RegExp(r'/+$'), '');
+    await launchUrl(Uri.parse('$base$path'), mode: LaunchMode.externalApplication);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _p;
+    final cs = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(p?['name'] as String? ?? 'Profile'),
+        actions: [
+          if (p != null && p['me'] != true && p['official'] != true)
+            PopupMenuButton<String>(onSelected: _more, itemBuilder: (_) => const [
+              PopupMenuItem(value: 'report', child: Text('Report')),
+              PopupMenuItem(value: 'block', child: Text('Block')),
+            ]),
+        ],
+      ),
+      body: _error != null
+          ? Center(child: Text(_error!))
+          : p == null
+              ? const Center(child: CircularProgressIndicator())
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(children: [
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(children: [
+                        SocialAvatar({'name': p['name'], 'avatar': p['avatar'], 'official': p['official'] == true}, size: 92),
+                        const SizedBox(height: 10),
+                        Text('${p['name']}${p['official'] == true ? ' ✓' : ''}', style: Theme.of(context).textTheme.titleLarge),
+                        Text('${p['role_label']} · ${p['area']}', style: TextStyle(color: cs.onSurfaceVariant)),
+                        const SizedBox(height: 12),
+                        Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                          _stat('Following', p['following']), _stat('Followers', p['followers']),
+                          _stat('Likes', p['likes']), _stat('Views', p['views']),
+                        ]),
+                        if ((p['bio'] as String).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(p['bio'] as String, textAlign: TextAlign.center)),
+                        const SizedBox(height: 12),
+                        Wrap(spacing: 8, children: [
+                          if (p['me'] == true)
+                            FilledButton(onPressed: () async {
+                              final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => EditProfileScreen(profile: p)));
+                              if (ok == true) _load();
+                            }, child: const Text('Edit profile'))
+                          else if (p['official'] != true) ...[
+                            FilledButton(onPressed: _follow, child: Text(p['is_following'] == true ? 'Following' : 'Follow')),
+                            if (p['can_chat'] == true)
+                              OutlinedButton(
+                                onPressed: () async {
+                                  try {
+                                    final r = await Session.read(context).api.post('chat/start/${p['id']}/');
+                                    if (!mounted) return;
+                                    Navigator.push(context, MaterialPageRoute(
+                                        builder: (_) => ChatRoomScreen(id: r['id'] as int, name: p['name'] as String)));
+                                  } on ApiException catch (e) {
+                                    if (mounted) _toast(context, e.message);
+                                  }
+                                },
+                                child: const Text('Message'),
+                              ),
+                          ],
+                        ]),
+                      ]),
+                    ),
+                    _shop(p),
+                    const Divider(),
+                    if (_posts.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No posts yet.'))),
+                    for (final x in _posts) PostCard(post: x, onRemoved: () => setState(() => _posts.remove(x))),
+                  ]),
+                ),
+    );
+  }
+
+  Widget _stat(String l, Object? n) => Column(children: [
+        Text('$n', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+        Text(l, style: const TextStyle(fontSize: 12)),
+      ]);
+
+  Widget _shop(Map<String, dynamic> p) {
+    final shop = p['shop'] as Map<String, dynamic>;
+    final items = (shop['items'] as List).cast<Map<String, dynamic>>();
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: Text(p['official'] == true ? 'Get started' : 'Marketplace', style: const TextStyle(fontWeight: FontWeight.w700))),
+        if (items.isEmpty) ListTile(title: Text(shop['label'] as String), subtitle: const Text('Nothing listed right now'), trailing: const Icon(Icons.open_in_new), onTap: () => _open('/marketplace/')),
+        for (final i in items)
+          ListTile(
+            dense: true,
+            title: Text(i['title'] as String),
+            subtitle: Text(i['sub'] as String),
+            trailing: const Icon(Icons.open_in_new, size: 18),
+            onTap: () => _open(i['url'] as String),
+          ),
+      ]),
+    );
+  }
+}
+
+// ----------------------------------------------------------------- edit profile + compose
+class EditProfileScreen extends StatefulWidget {
+  final Map<String, dynamic> profile;
+  const EditProfileScreen({super.key, required this.profile});
+  @override
+  State<EditProfileScreen> createState() => _EditProfileScreenState();
+}
+
+class _EditProfileScreenState extends State<EditProfileScreen> {
+  late final _bio = TextEditingController(text: widget.profile['bio'] as String? ?? '');
+  bool _hidden = false, _busy = false;
+  String? _avatarPath, _error;
+
+  Future<void> _pick() async {
+    final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1000, imageQuality: 85);
+    if (f != null) setState(() => _avatarPath = f.path);
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await Session.read(context).api.upload('social/settings/',
+          fields: {'bio': _bio.text.trim(), 'hidden': _hidden ? '1' : '0'},
+          fileField: _avatarPath == null ? null : 'avatar',
+          filePath: _avatarPath);
+      if (mounted) Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Edit profile')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Center(
+          child: GestureDetector(
+            onTap: _pick,
+            child: Stack(alignment: Alignment.bottomRight, children: [
+              SocialAvatar({'name': widget.profile['name'], 'avatar': widget.profile['avatar']}, size: 100),
+              const CircleAvatar(radius: 16, child: Icon(Icons.camera_alt, size: 16)),
+            ]),
+          ),
+        ),
+        if (_avatarPath != null) const Padding(padding: EdgeInsets.only(top: 8), child: Center(child: Text('New picture selected'))),
+        const SizedBox(height: 16),
+        TextField(controller: _bio, maxLength: 160, decoration: const InputDecoration(labelText: 'Bio')),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Hide my profile and posts'), value: _hidden, onChanged: (v) => setState(() => _hidden = v)),
+        if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        const SizedBox(height: 12),
+        FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'Saving...' : 'Save')),
+      ]),
+    );
+  }
+}
+
+class ComposeScreen extends StatefulWidget {
+  const ComposeScreen({super.key});
+  @override
+  State<ComposeScreen> createState() => _ComposeScreenState();
+}
+
+class _ComposeScreenState extends State<ComposeScreen> {
+  final _cap = TextEditingController();
+  final List<String> _paths = [];
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _pick() async {
+    final fs = await ImagePicker().pickMultiImage(maxWidth: 1600, imageQuality: 85);
+    if (fs.isEmpty) return;
+    setState(() {
+      _paths
+        ..clear()
+        ..addAll(fs.take(4).map((e) => e.path));
+    });
+  }
+
+  Future<void> _post() async {
+    if (_paths.isEmpty) {
+      setState(() => _error = 'Add at least one photo.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await Session.read(context).api.upload('social/post/new/',
+          fields: {'caption': _cap.text.trim()}, fileField: 'photos', filePaths: _paths);
+      if (mounted) Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('New post')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        OutlinedButton.icon(onPressed: _pick, icon: const Icon(Icons.photo_library_outlined), label: Text(_paths.isEmpty ? 'Choose photos (up to 4)' : 'Change photos (${_paths.length})')),
+        if (_paths.isNotEmpty)
+          SizedBox(
+            height: 96,
+            child: ListView(scrollDirection: Axis.horizontal, children: [
+              for (final p in _paths) Padding(padding: const EdgeInsets.only(top: 8, right: 8), child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.file(File(p), width: 88, height: 88, fit: BoxFit.cover))),
+            ]),
+          ),
+        const SizedBox(height: 12),
+        TextField(controller: _cap, maxLength: 500, maxLines: 4, decoration: const InputDecoration(labelText: 'Caption')),
+        if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        const SizedBox(height: 12),
+        FilledButton(onPressed: _busy ? null : _post, child: Text(_busy ? 'Posting...' : 'Post')),
+      ]),
+    );
+  }
+}

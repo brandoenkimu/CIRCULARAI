@@ -55,6 +55,7 @@ class Api {
     required Map<String, String> fields,
     String? fileField,
     String? filePath,
+    List<String> filePaths = const [], // several files under the same field name (social posts)
   }) {
     return _send(() async {
       final req = http.MultipartRequest('POST', _uri(path));
@@ -62,6 +63,11 @@ class Api {
       req.fields.addAll(fields);
       if (fileField != null && filePath != null) {
         req.files.add(await http.MultipartFile.fromPath(fileField, filePath));
+      }
+      if (fileField != null) {
+        for (final f in filePaths) {
+          req.files.add(await http.MultipartFile.fromPath(fileField, f));
+        }
       }
       final streamed = await req.send();
       return http.Response.fromStream(streamed);

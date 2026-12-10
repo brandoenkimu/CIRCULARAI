@@ -335,7 +335,7 @@ def forecast_by(dim='material', ahead=1):
         if model is None:
             continue
         pred, lo, hi = model['forecast'][0]
-        last_kg = float(y[-1])
+        last_kg = float(np.mean(y[-3:]))  # compare with the recent average: one quiet month should not look like a surge
         out.append(
             {
                 'name': name,
@@ -367,5 +367,5 @@ def outlook(first='materials', ahead=1):
         'materials': mats,
         'areas': areas,
         'blocks': blocks,
-        'note': 'Expected kg listed on CircularAI, from past listings (trend + seasonality). A guide, not a promise.',
+        'note': 'Expected kg listed on CircularAI, from past listings (trend + seasonality). Arrows compare with the average of the last 3 months. A guide, not a promise.',
     }

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load static %}
+{% comment %}Social pages: members get the signed-in layout look, guests only see the official page.{% endcomment %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/social.css' %}">{% endblock %}
+{% block body %}
+  {% include "partials/nav.html" %}
+  <div class="container-xl py-4" id="main" tabindex="-1">
+    {% include "partials/messages.html" %}
+    {% block social %}{% endblock %}
+  </div>
+  {% include "partials/footer.html" %}
+{% endblock %}
+{% block scripts %}
+  <script>window.SOCIAL={me:{{ user.pk|default:0 }},staff:{{ staff|yesno:"true,false" }},csrf:"{{ csrf_token }}"}</script>
+  <script src="{% static 'js/social.js' %}" defer></script>
+{% endblock %}
