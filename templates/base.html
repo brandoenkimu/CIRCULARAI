@@ -11,7 +11,11 @@
     <title>{% block title %}CircularAI{% endblock %} | CircularAI</title>
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
-    <link rel="apple-touch-icon" href="{% static 'img/favicon.svg' %}">
+    <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="CircularAI">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta name="theme-color" content="#070d1f">
     <meta name="description"
@@ -41,6 +45,7 @@
     <script src="{% static 'js/ui.js' %}"></script>
     <script src="{% static 'js/app.js' %}"></script>
     <script src="{% static 'js/motion.js' %}" defer></script>
+    <script src="{% static 'js/install.js' %}" defer></script>
     {% block scripts %}{% endblock %}
     <script>if("serviceWorker" in navigator&&location.protocol!=="file:"){addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}))}</script>
   </body>

@@ -1065,6 +1065,10 @@ class Phase4Tests(Base):
     def test_language_and_pwa(self):
         c = Client()
         self.assertEqual(c.get('/manifest.webmanifest').status_code, 200)
+        import json
+        m = json.loads(c.get('/manifest.webmanifest').content)
+        self.assertTrue(any(i.get('purpose') == 'maskable' for i in m['icons']))
+        self.assertIn('apple-touch-icon.png', c.get('/').content.decode())
         self.assertEqual(c.get('/sw.js').status_code, 200)
         self.assertEqual(c.get('/offline/').status_code, 200)
         r = c.get('/lang/sw/?next=/login/')

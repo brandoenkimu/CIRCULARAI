@@ -1,1 +1,63 @@
-{"name":"CircularAI","short_name":"CircularAI","description":"Scan waste, recover value, trade with recyclers and firms.","start_url":"/","scope":"/","display":"standalone","background_color":"#070d1f","theme_color":"#070d1f","icons":[{"src":"/static/img/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"/static/img/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"},{"src":"/static/img/favicon.svg","sizes":"any","type":"image/svg+xml"}],"shortcuts":[{"name":"AI scan","url":"/scan/"},{"name":"Marketplace","url":"/marketplace/"}]}
+{
+ "name": "CircularAI",
+ "short_name": "CircularAI",
+ "description": "Scan waste, recover value, trade with recyclers and firms.",
+ "start_url": "/",
+ "scope": "/",
+ "display": "standalone",
+ "background_color": "#070d1f",
+ "theme_color": "#070d1f",
+ "icons": [
+  {
+   "src": "/static/img/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/static/img/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/static/img/icon-maskable-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "/static/img/icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "/static/img/favicon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml"
+  }
+ ],
+ "shortcuts": [
+  {
+   "name": "AI scan",
+   "url": "/scan/"
+  },
+  {
+   "name": "Marketplace",
+   "url": "/marketplace/"
+  },
+  {
+   "name": "Social",
+   "url": "/social/"
+  }
+ ],
+ "id": "/",
+ "lang": "en",
+ "orientation": "portrait-primary",
+ "categories": [
+  "utilities",
+  "lifestyle",
+  "shopping"
+ ]
+}
