@@ -63,7 +63,7 @@ String kindAction(String kind) => switch (kind) {
       'payment' => 'Open wallet',
       'ticket' => 'Open support',
       'dispute' => 'Open disputes',
-      'social' => 'Open CircularAI page',
+      'social' => 'View on Social',
       _ => 'Open',
     };
 
@@ -80,6 +80,8 @@ bool openLink(BuildContext context, {required String url, String title = ''}) {
   final order = idOf(RegExp(r'^/orders/(\d+)/'));
   final listing = idOf(RegExp(r'^/marketplace/(\d+)/'));
   final slip = idOf(RegExp(r'^/staff/payslips/(\d+)/'));
+  final post = idOf(RegExp(r'^/social/post/(\d+)/'));
+  final person = idOf(RegExp(r'^/social/u/(\d+)/'));
   if (chat != null) {
     page = ChatRoomScreen(id: chat, name: title.isEmpty ? 'Chat' : title);
   } else if (order != null) {
@@ -88,6 +90,10 @@ bool openLink(BuildContext context, {required String url, String title = ''}) {
     page = ListingDetailScreen(id: listing);
   } else if (slip != null) {
     page = PayslipScreen(id: slip);
+  } else if (post != null) {
+    page = PostScreen(id: post); // the post with its comments
+  } else if (person != null) {
+    page = SocialProfileScreen(uid: person);
   } else if (url.startsWith('/product-orders/')) {
     page = const ProductOrdersScreen();
   } else if (url.startsWith('/orders/')) {

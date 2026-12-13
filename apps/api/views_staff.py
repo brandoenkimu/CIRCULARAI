@@ -45,11 +45,11 @@ HR = ('hr', 'admin')
 
 # What each role can open from the staff home screen (key = screen the app shows).
 TOOLS = {
-    'support': ['tickets', 'disputes', 'social', 'chat'],
-    'developer': ['errors', 'health', 'social', 'chat'],
-    'maintenance': ['health', 'social', 'chat'],
-    'analyst': ['analytics', 'warehouse', 'mining', 'model_eval', 'surveys', 'social', 'chat'],
-    'hr': ['hr_people', 'hr_attendance', 'hr_payroll', 'hr_jobs', 'hr_applications', 'social', 'chat'],
+    'support': ['tickets', 'disputes', 'social', 'community', 'chat'],
+    'developer': ['errors', 'health', 'social', 'community', 'chat'],
+    'maintenance': ['health', 'social', 'community', 'chat'],
+    'analyst': ['analytics', 'warehouse', 'mining', 'model_eval', 'surveys', 'social', 'community', 'chat'],
+    'hr': ['hr_people', 'hr_attendance', 'hr_payroll', 'hr_jobs', 'hr_applications', 'social', 'community', 'chat'],
     'admin': [
         'overview',
         'users',
@@ -75,6 +75,7 @@ TOOLS = {
         'health',
         'system',
         'social',
+        'community',
         'chat',
     ],
 }

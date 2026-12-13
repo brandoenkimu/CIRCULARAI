@@ -206,6 +206,7 @@ class StaffAppSocialTests(TestCase):
         from apps.api.views_staff import TOOLS
         for role in ('support', 'developer', 'maintenance', 'analyst', 'hr', 'admin'):
             self.assertIn('social', TOOLS[role])
+            self.assertIn('community', TOOLS[role])
 
     def test_post_approve_and_notify_from_app(self):
         from apps.core.models import Notification
@@ -241,3 +242,21 @@ class StaffAppSocialTests(TestCase):
         self.assertTrue(d['posts'][0]['can_delete'])
         self.assertEqual(self.client.post(f'/api/v1/social/post/{pid}/delete/', **self.H('generator')).status_code, 404)
         self.assertTrue(self.client.post(f'/api/v1/social/post/{pid}/delete/', **self.H('support')).json()['ok'])
+
+    def test_staff_browse_and_moderate_member_posts_in_app(self):
+        pid = self.client.post('/api/v1/social/post/new/', {'caption': 'member post', 'photos': png()}, **self.H('generator')).json()['id']
+        cid = self.client.post(f'/api/v1/social/post/{pid}/comment/', {'body': 'rude'}, content_type='application/json',
+                               **self.H('generator')).json()['comment']['id']
+        d = self.client.get('/api/v1/social/feed/', **self.H('support')).json()
+        self.assertEqual([p['caption'] for p in d['posts']], ['member post'])
+        self.assertTrue(d['posts'][0]['can_delete'])
+        # staff can open a member's profile, search, and see the comment with a delete right
+        self.assertEqual(self.client.get(f'/api/v1/social/u/{self.gen.pk}/', **self.H('support')).status_code, 200)
+        self.assertEqual(self.client.get('/api/v1/social/search/?q=gen', **self.H('support')).status_code, 200)
+        c = self.client.get(f'/api/v1/social/post/{pid}/', **self.H('support')).json()['comments'][0]
+        self.assertTrue(c['can_delete'])
+        self.assertTrue(self.client.post(f'/api/v1/social/comment/{cid}/delete/', **self.H('support')).json()['ok'])
+        self.assertTrue(self.client.post(f'/api/v1/social/post/{pid}/delete/', **self.H('support')).json()['ok'])
+        # members never get the staff right
+        d = self.client.get('/api/v1/social/feed/', **self.H('generator')).json()
+        self.assertEqual(d['posts'], [])

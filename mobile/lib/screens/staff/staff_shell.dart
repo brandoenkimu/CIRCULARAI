@@ -51,6 +51,7 @@ final Map<String, _Tool> _tools = {
   'surveys': _Tool('Surveys', 'Usability results', Icons.poll_outlined, 'Data', () => const SurveysScreen()),
   'errors': _Tool('Error log', 'Crashes and failures', Icons.bug_report_outlined, 'Engineering', () => const ErrorsScreen()),
   'social': _Tool('CircularAI page', 'Official posts and approvals', Icons.verified_outlined, 'Social', () => const SocialProfileScreen(official: true)),
+  'community': _Tool('Community posts', 'See member posts and remove rule breakers', Icons.groups_outlined, 'Social', () => const CommunityScreen()),
   'health': _Tool('System health', 'Live checks', Icons.monitor_heart_outlined, 'Engineering', () => const HealthScreen()),
 };
 

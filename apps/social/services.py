@@ -149,7 +149,7 @@ def post_json(request, p):
         'pinned': p.official,
         'cta': {'label': p.cta_label, 'url': p.cta_url} if p.official and p.cta_url else None,
         'mine': me.is_authenticated and p.author_id == me.pk and not p.official,
-        'can_delete': bool(me.is_authenticated and p.official and me.role in STAFF_ROLES),
+        'can_delete': bool(me.is_authenticated and me.role in STAFF_ROLES),  # staff moderate every post, like on the website
         'created': p.created.isoformat(),
     }
 
@@ -158,7 +158,8 @@ def comment_json(request, c):
     return {'id': c.pk, 'user': author_json(request, c.user), 'body': c.body,
             'parent': c.parent_id, 'reply_to': c.reply_to.name if c.reply_to_id else None,
             'created': c.created.isoformat(),
-            'mine': request.user.is_authenticated and c.user_id == request.user.pk}
+            'mine': request.user.is_authenticated and c.user_id == request.user.pk,
+            'can_delete': bool(request.user.is_authenticated and request.user.role in STAFF_ROLES)}
 
 
 def shop(request, u):

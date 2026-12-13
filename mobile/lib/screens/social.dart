@@ -99,6 +99,27 @@ class _SocialTabState extends State<SocialTab> with SingleTickerProviderStateMix
   }
 }
 
+/// Admins and staff: browse what members post, like on the website, and remove anything that breaks the rules.
+class CommunityScreen extends StatelessWidget {
+  const CommunityScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Community posts'),
+        actions: [
+          IconButton(
+            tooltip: 'Search people',
+            icon: const Icon(Icons.search),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SocialSearchScreen())),
+          ),
+        ],
+      ),
+      body: const FeedList(tab: 'foryou'),
+    );
+  }
+}
+
 class FeedList extends StatefulWidget {
   final String tab;
   const FeedList({super.key, required this.tab});
@@ -515,7 +536,7 @@ class _PostScreenState extends State<PostScreen> {
                 onPressed: () => _reply(c),
                 child: const Text('Reply', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
               ),
-              if (c['mine'] == true)
+              if (c['mine'] == true || c['can_delete'] == true)
                 TextButton(
                   style: TextButton.styleFrom(minimumSize: const Size(0, 28), padding: const EdgeInsets.symmetric(horizontal: 10)),
                   onPressed: () => _del(c),
@@ -719,7 +740,7 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
                 if (ok == true) _load();
               },
             ),
-          if (p != null && p['me'] != true && p['official'] != true)
+          if (p != null && p['me'] != true && p['official'] != true && !Session.read(context).isStaff)
             PopupMenuButton<String>(onSelected: _more, itemBuilder: (_) => const [
               PopupMenuItem(value: 'report', child: Text('Report')),
               PopupMenuItem(value: 'block', child: Text('Block')),
@@ -764,6 +785,7 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
                               if (ok == true) _load();
                             }, child: const Text('Edit profile'))
                           else if (p['official'] != true) ...[
+                            if (!Session.read(context).isStaff)
                             FilledButton(onPressed: _follow, child: Text(p['is_following'] == true ? 'Following' : 'Follow')),
                             if (p['can_chat'] == true)
                               OutlinedButton(
@@ -1230,7 +1252,9 @@ class _SocialSearchScreenState extends State<SocialSearchScreen> {
                       title: Text(u['name'] as String, style: const TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: Text('${u['role_label']} · ${u['area']} · ${u['followers']} followers'),
                       onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => SocialProfileScreen(uid: u['id'] as int))),
-                      trailing: u['is_following'] == true
+                      trailing: Session.read(context).isStaff
+                          ? null
+                          : u['is_following'] == true
                           ? OutlinedButton(onPressed: () => _follow(u), child: const Text('Following'))
                           : FilledButton(onPressed: () => _follow(u), child: const Text('Follow')),
                     );

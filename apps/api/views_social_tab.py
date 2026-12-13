@@ -24,7 +24,7 @@ def _post(request, pk):
     return p
 
 
-@endpoint('GET', rate=('soc-feed', 120, 60))
+@endpoint('GET', rate=('soc-feed', 120, 60), staff='any')
 def feed(request):
     b = request.GET.get('before', '')
     rows = S.feed(request.user, request.GET.get('tab', 'foryou'), int(b) if b.isdigit() else None)
@@ -34,7 +34,7 @@ def feed(request):
     return JsonResponse(out)
 
 
-@endpoint('GET', rate=('soc-search', 60, 60))
+@endpoint('GET', rate=('soc-search', 60, 60), staff='any')
 def search(request):
     users = S.search_users(request.user, request.GET.get('q', ''))
     for u in users:
@@ -80,7 +80,7 @@ def review_post(request, pk):
     return _ok(ok=True, status=p.status)
 
 
-@endpoint('GET')
+@endpoint('GET', staff='any')
 def profile(request, uid):
     u = get_object_or_404(U, pk=uid)
     if u.role in STAFF_ROLES or not S.can_view_user(request.user, u):
@@ -138,7 +138,7 @@ def comment(request, pk):
 @endpoint('POST', staff='any')
 def delete_comment(request, pk):
     c = get_object_or_404(Comment, pk=pk)
-    if request.user.pk not in (c.user_id, c.post.author_id):
+    if request.user.pk not in (c.user_id, c.post.author_id) and request.user.role not in STAFF_ROLES:
         raise Http404
     S.remove_comment(c)
     return _ok(ok=True)
@@ -166,7 +166,7 @@ def block(request, uid):
     return _ok(blocked=made)
 
 
-@endpoint('POST', rate=('soc-report', 20, 3600))
+@endpoint('POST', rate=('soc-report', 20, 3600), staff='any')
 def report(request):
     d = data(request)
     kind, pk = d.get('kind'), str(d.get('id', ''))
