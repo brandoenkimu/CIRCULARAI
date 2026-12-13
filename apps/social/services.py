@@ -149,6 +149,7 @@ def post_json(request, p):
         'pinned': p.official,
         'cta': {'label': p.cta_label, 'url': p.cta_url} if p.official and p.cta_url else None,
         'mine': me.is_authenticated and p.author_id == me.pk and not p.official,
+        'can_delete': bool(me.is_authenticated and p.official and me.role in STAFF_ROLES),
         'created': p.created.isoformat(),
     }
 

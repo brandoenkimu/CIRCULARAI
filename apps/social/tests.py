@@ -188,3 +188,56 @@ class OfficialApprovalTests(TestCase):
         html = self.client.get('/social/circularai/').content.decode()
         self.assertIn('New bio', html)
         self.assertIn('/media/avatars/', html + str(self.client.get('/social/feed/').content))
+
+
+class StaffAppSocialTests(TestCase):
+    """What admins and other staff can do with the official page from the mobile app."""
+
+    def setUp(self):
+        from apps.api.models import ApiToken
+        mk = lambda e, r: User.objects.create_user(e, 'pw12345678', name=e.split('@')[0], role=r)
+        self.admin, self.sup, self.gen = mk('adm@x.com', 'admin'), mk('sup@x.com', 'support'), mk('gen@x.com', 'generator')
+        self.T = {u.role: ApiToken.issue(u) for u in (self.admin, self.sup, self.gen)}
+
+    def H(self, role):
+        return {'HTTP_AUTHORIZATION': f'Bearer {self.T[role]}'}
+
+    def test_staff_tool_listed_for_every_staff_role(self):
+        from apps.api.views_staff import TOOLS
+        for role in ('support', 'developer', 'maintenance', 'analyst', 'hr', 'admin'):
+            self.assertIn('social', TOOLS[role])
+
+    def test_post_approve_and_notify_from_app(self):
+        from apps.core.models import Notification
+        r = self.client.post('/api/v1/social/post/new/', {'caption': 'offer', 'photos': png(),
+                             'cta_label': 'Shop', 'cta_url': '/marketplace/'}, **self.H('support')).json()
+        self.assertTrue(r['pending'])
+        pid = r['id']
+        # the author sees their own waiting post, a member sees nothing
+        d = self.client.get('/api/v1/social/official/', **self.H('support')).json()
+        self.assertTrue(d['staff'] and not d['is_admin'])
+        self.assertEqual([x['id'] for x in d['pending']], [pid])
+        self.assertEqual(self.client.get('/api/v1/social/official/', **self.H('generator')).json()['pending'], [])
+        # only an admin can approve
+        self.assertEqual(self.client.post(f'/api/v1/social/post/{pid}/review/', {'approve': True}, content_type='application/json',
+                                          **self.H('support')).status_code, 403)
+        d = self.client.get('/api/v1/social/official/', **self.H('admin')).json()
+        self.assertTrue(d['is_admin'])
+        self.assertEqual(d['pending'][0]['author'], 'sup')
+        r = self.client.post(f'/api/v1/social/post/{pid}/review/', {'approve': True}, content_type='application/json',
+                             **self.H('admin'))
+        self.assertEqual(r.json()['status'], 'published')
+        self.assertTrue(Notification.objects.filter(user=self.sup, title__contains='approved').exists())
+        d = self.client.get('/api/v1/social/official/', **self.H('generator')).json()
+        self.assertEqual([p['caption'] for p in d['posts']], ['offer'])
+        self.assertFalse(d['posts'][0]['can_delete'])
+
+    def test_admin_edits_page_and_staff_removes_post(self):
+        self.assertEqual(self.client.post('/api/v1/social/official/settings/', {'bio': 'x'}, **self.H('support')).status_code, 403)
+        r = self.client.post('/api/v1/social/official/settings/', {'bio': 'Fresh bio', 'avatar': png()}, **self.H('admin'))
+        self.assertEqual(r.json()['profile']['bio'], 'Fresh bio')
+        pid = self.client.post('/api/v1/social/post/new/', {'caption': 'x', 'photos': png()}, **self.H('admin')).json()['id']
+        d = self.client.get('/api/v1/social/official/', **self.H('support')).json()
+        self.assertTrue(d['posts'][0]['can_delete'])
+        self.assertEqual(self.client.post(f'/api/v1/social/post/{pid}/delete/', **self.H('generator')).status_code, 404)
+        self.assertTrue(self.client.post(f'/api/v1/social/post/{pid}/delete/', **self.H('support')).json()['ok'])

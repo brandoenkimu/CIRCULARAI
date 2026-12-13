@@ -5,6 +5,7 @@ import '../screens/market.dart';
 import '../screens/more.dart';
 import '../screens/orders.dart';
 import '../screens/pickups.dart';
+import '../screens/social.dart';
 import '../screens/staff/staff_hr.dart';
 import '../screens/staff/staff_ops.dart';
 
@@ -21,6 +22,7 @@ String kindOf(String url) {
     '/payments/': 'payment',
     '/tickets/': 'ticket',
     '/console/disputes/': 'dispute',
+    '/social/': 'social',
     '/hr/': 'staff',
     '/staff/': 'staff',
     '/console/': 'admin',
@@ -38,6 +40,7 @@ IconData kindIcon(String kind) => switch (kind) {
       'payment' => Icons.account_balance_wallet_rounded,
       'ticket' => Icons.support_agent_rounded,
       'dispute' => Icons.balance_rounded,
+      'social' => Icons.groups_rounded,
       'staff' || 'admin' => Icons.admin_panel_settings_rounded,
       _ => Icons.campaign_rounded,
     };
@@ -48,6 +51,7 @@ Color kindColor(String kind) => switch (kind) {
       'pickup' => const Color(0xFF17C3B2),
       'payment' => const Color(0xFFF5B300),
       'ticket' || 'dispute' => const Color(0xFFFF6B6B),
+      'social' => const Color(0xFFE05CA8),
       'staff' || 'admin' => const Color(0xFF8B7CF6),
       _ => const Color(0xFFF5B300),
     };
@@ -59,6 +63,7 @@ String kindAction(String kind) => switch (kind) {
       'payment' => 'Open wallet',
       'ticket' => 'Open support',
       'dispute' => 'Open disputes',
+      'social' => 'Open CircularAI page',
       _ => 'Open',
     };
 
@@ -95,6 +100,8 @@ bool openLink(BuildContext context, {required String url, String title = ''}) {
     page = const SupportScreen();
   } else if (url.startsWith('/console/disputes/')) {
     page = const StaffDisputesScreen();
+  } else if (url.startsWith('/social/circularai/')) {
+    page = const SocialProfileScreen(official: true);
   } else if (url.startsWith('/hr/applications/')) {
     page = const HrApplicationsScreen();
   }

@@ -11,6 +11,7 @@ import '../../widgets/common.dart';
 import '../../widgets/profile_header.dart';
 import '../chat.dart';
 import '../more.dart';
+import '../social.dart';
 import 'staff_admin.dart';
 import 'staff_hr.dart';
 import 'staff_kit.dart';
@@ -49,10 +50,11 @@ final Map<String, _Tool> _tools = {
   'model_eval': _Tool('Model evaluation', 'Accuracy and confusion', Icons.science_outlined, 'Data', () => const ModelEvalScreen()),
   'surveys': _Tool('Surveys', 'Usability results', Icons.poll_outlined, 'Data', () => const SurveysScreen()),
   'errors': _Tool('Error log', 'Crashes and failures', Icons.bug_report_outlined, 'Engineering', () => const ErrorsScreen()),
+  'social': _Tool('CircularAI page', 'Official posts and approvals', Icons.verified_outlined, 'Social', () => const SocialProfileScreen(official: true)),
   'health': _Tool('System health', 'Live checks', Icons.monitor_heart_outlined, 'Engineering', () => const HealthScreen()),
 };
 
-const List<String> _groupOrder = ['Administration', 'HR', 'Support', 'Data', 'Engineering'];
+const List<String> _groupOrder = ['Administration', 'HR', 'Support', 'Data', 'Engineering', 'Social'];
 
 /// The signed-in app for staff: Home (clock + tools), Chat and Account.
 class StaffShell extends StatefulWidget {

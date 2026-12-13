@@ -319,7 +319,7 @@ class _PostCardState extends State<PostCard> {
     final a = p['author'] as Map<String, dynamic>;
     final photos = (p['photos'] as List).cast<String>();
     final cta = p['cta'] as Map<String, dynamic>?;
-    final mine = p['mine'] == true;
+    final mine = p['mine'] == true || p['can_delete'] == true; // staff can remove official posts
     return Card(
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
       clipBehavior: Clip.antiAlias,
@@ -629,12 +629,26 @@ class SocialProfileScreen extends StatefulWidget {
 class _SocialProfileScreenState extends State<SocialProfileScreen> {
   Map<String, dynamic>? _p;
   List<Map<String, dynamic>> _posts = [];
+  List<Map<String, dynamic>> _pending = [];
+  bool _staff = false, _admin = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _review(Map<String, dynamic> x, bool approve) async {
+    try {
+      await Session.read(context).api.post('social/post/${x['id']}/review/', body: {'approve': approve});
+      if (mounted) {
+        _toast(context, approve ? 'Approved. It is live.' : 'Rejected. The author was told.');
+        _load();
+      }
+    } on ApiException catch (e) {
+      if (mounted) _toast(context, e.message);
+    }
   }
 
   Future<void> _load() async {
@@ -645,6 +659,9 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
       setState(() {
         _p = r['profile'] as Map<String, dynamic>;
         _posts = (r['posts'] as List).cast<Map<String, dynamic>>();
+        _staff = r['staff'] == true;
+        _admin = r['is_admin'] == true;
+        _pending = ((r['pending'] as List?) ?? const []).cast<Map<String, dynamic>>();
       });
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -693,6 +710,15 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
       appBar: AppBar(
         title: Text(p?['name'] as String? ?? 'Profile'),
         actions: [
+          if (_admin && p != null)
+            IconButton(
+              tooltip: 'Edit page picture and description',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () async {
+                final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => EditOfficialScreen(profile: p)));
+                if (ok == true) _load();
+              },
+            ),
           if (p != null && p['me'] != true && p['official'] != true)
             PopupMenuButton<String>(onSelected: _more, itemBuilder: (_) => const [
               PopupMenuItem(value: 'report', child: Text('Report')),
@@ -700,6 +726,16 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
             ]),
         ],
       ),
+      floatingActionButton: (widget.official && _staff)
+          ? FloatingActionButton.extended(
+              icon: const Icon(Icons.add_a_photo_outlined),
+              label: const Text('Post'),
+              onPressed: () async {
+                final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => ComposeScreen(official: true, isAdmin: _admin)));
+                if (ok == true) _load();
+              },
+            )
+          : null,
       body: _error != null
           ? Center(child: Text(_error!))
           : p == null
@@ -747,6 +783,7 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
                         ]),
                       ]),
                     ),
+                    if (widget.official && _pending.isNotEmpty) _pendingSection(),
                     _shop(p),
                     const Divider(),
                     if (_posts.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No posts yet.'))),
@@ -765,6 +802,49 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
                     ),
                   ]),
                 ),
+    );
+  }
+
+  /// Posts waiting for approval: admins can approve or reject, other staff see their own as "waiting".
+  Widget _pendingSection() {
+    final cs = Theme.of(context).colorScheme;
+    return Card(
+      color: cs.secondaryContainer,
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(_admin ? 'Waiting for your approval (${_pending.length})' : 'Waiting for an admin',
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+          for (final x in _pending) ...[
+            const Divider(height: 20),
+            Text(_admin ? 'From ${x['author']}' : 'Your post', style: const TextStyle(fontWeight: FontWeight.w600)),
+            if ((x['caption'] as String).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(x['caption'] as String)),
+            if ((x['photos'] as List).isNotEmpty)
+              SizedBox(
+                height: 110,
+                child: ListView(scrollDirection: Axis.horizontal, children: [
+                  for (final u in (x['photos'] as List).cast<String>())
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8, right: 8),
+                      child: ClipRRect(borderRadius: BorderRadius.circular(8),
+                          child: Image.network(u, width: 100, height: 100, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 100, height: 100))),
+                    ),
+                ]),
+              ),
+            if ((x['cta'] as String).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Button: ${x['cta']}', style: TextStyle(color: cs.onSurfaceVariant))),
+            const SizedBox(height: 8),
+            if (_admin)
+              Row(children: [
+                Expanded(child: FilledButton.icon(onPressed: () => _review(x, true), icon: const Icon(Icons.check), label: const Text('Approve'))),
+                const SizedBox(width: 8),
+                Expanded(child: OutlinedButton.icon(onPressed: () => _review(x, false), icon: const Icon(Icons.close), label: const Text('Reject'))),
+              ])
+            else
+              const Text('Waiting for admin approval', style: TextStyle(fontStyle: FontStyle.italic)),
+          ],
+        ]),
+      ),
     );
   }
 
@@ -861,14 +941,85 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 }
 
+/// Admin only: change the picture and the description of the official CircularAI page.
+class EditOfficialScreen extends StatefulWidget {
+  final Map<String, dynamic> profile;
+  const EditOfficialScreen({super.key, required this.profile});
+  @override
+  State<EditOfficialScreen> createState() => _EditOfficialScreenState();
+}
+
+class _EditOfficialScreenState extends State<EditOfficialScreen> {
+  late final _bio = TextEditingController(text: widget.profile['bio'] as String? ?? '');
+  bool _busy = false;
+  String? _avatarPath, _error;
+
+  Future<void> _pick() async {
+    final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 90);
+    if (f == null || !mounted) return;
+    final cropped = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => CropAvatarScreen(path: f.path)));
+    if (cropped != null) setState(() => _avatarPath = cropped);
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await Session.read(context).api.upload('social/official/settings/',
+          fields: {'bio': _bio.text.trim()},
+          fileField: _avatarPath == null ? null : 'avatar',
+          filePath: _avatarPath);
+      if (mounted) Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Edit CircularAI page')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Center(
+          child: GestureDetector(
+            onTap: _pick,
+            child: Stack(alignment: Alignment.bottomRight, children: [
+              _avatarPath != null
+                  ? CircleAvatar(radius: 50, backgroundImage: FileImage(File(_avatarPath!)))
+                  : SocialAvatar({'name': widget.profile['name'], 'avatar': widget.profile['avatar'], 'official': true}, size: 100),
+              const CircleAvatar(radius: 16, child: Icon(Icons.camera_alt, size: 16)),
+            ]),
+          ),
+        ),
+        const Padding(padding: EdgeInsets.only(top: 8), child: Center(child: Text('Tap the picture to change it. You can move and zoom it to fit.'))),
+        const SizedBox(height: 16),
+        TextField(controller: _bio, maxLength: 300, maxLines: 5, decoration: const InputDecoration(labelText: 'Page description')),
+        if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        const SizedBox(height: 12),
+        FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'Saving...' : 'Save')),
+      ]),
+    );
+  }
+}
+
 class ComposeScreen extends StatefulWidget {
-  const ComposeScreen({super.key});
+  /// true when staff post on the CircularAI page: photos are optional, a button can be added,
+  /// and a post from anyone but an admin waits for an admin to approve it.
+  final bool official;
+  final bool isAdmin;
+  const ComposeScreen({super.key, this.official = false, this.isAdmin = false});
   @override
   State<ComposeScreen> createState() => _ComposeScreenState();
 }
 
 class _ComposeScreenState extends State<ComposeScreen> {
   final _cap = TextEditingController();
+  final _ctaLabel = TextEditingController();
+  final _ctaUrl = TextEditingController();
   final List<String> _paths = [];
   bool _busy = false;
   String? _error;
@@ -884,8 +1035,12 @@ class _ComposeScreenState extends State<ComposeScreen> {
   }
 
   Future<void> _post() async {
-    if (_paths.isEmpty) {
+    if (!widget.official && _paths.isEmpty) {
       setState(() => _error = 'Add at least one photo.');
+      return;
+    }
+    if (widget.official && _paths.isEmpty && _cap.text.trim().isEmpty) {
+      setState(() => _error = 'Write something or add a photo.');
       return;
     }
     setState(() {
@@ -893,9 +1048,17 @@ class _ComposeScreenState extends State<ComposeScreen> {
       _error = null;
     });
     try {
-      await Session.read(context).api.upload('social/post/new/',
-          fields: {'caption': _cap.text.trim()}, fileField: 'photos', filePaths: _paths);
-      if (mounted) Navigator.pop(context, true);
+      final r = await Session.read(context).api.upload('social/post/new/',
+          fields: {
+            'caption': _cap.text.trim(),
+            if (widget.official) 'cta_label': _ctaLabel.text.trim(),
+            if (widget.official) 'cta_url': _ctaUrl.text.trim(),
+          },
+          fileField: _paths.isEmpty ? null : 'photos',
+          filePaths: _paths);
+      if (!mounted) return;
+      if (r['pending'] == true) _toast(context, 'Sent. It will go live once an admin approves it.');
+      Navigator.pop(context, true);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -906,8 +1069,17 @@ class _ComposeScreenState extends State<ComposeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('New post')),
+      appBar: AppBar(title: Text(widget.official ? 'Post on CircularAI' : 'New post')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        if (widget.official)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(widget.isAdmin
+                  ? 'Your post goes live on the official CircularAI page straight away.'
+                  : 'An admin will be asked to approve your post before it goes live. You will be notified.'),
+            ),
+          ),
         OutlinedButton.icon(onPressed: _pick, icon: const Icon(Icons.photo_library_outlined), label: Text(_paths.isEmpty ? 'Choose photos (up to 4)' : 'Change photos (${_paths.length})')),
         if (_paths.isNotEmpty)
           SizedBox(
@@ -926,9 +1098,13 @@ class _ComposeScreenState extends State<ComposeScreen> {
             suffixIcon: IconButton(icon: const Icon(Icons.emoji_emotions_outlined), onPressed: () => pickEmoji(context, _cap)),
           ),
         ),
+        if (widget.official) ...[
+          TextField(controller: _ctaLabel, maxLength: 30, decoration: const InputDecoration(labelText: 'Button text (optional)', hintText: 'Shop now')),
+          TextField(controller: _ctaUrl, decoration: const InputDecoration(labelText: 'Button link (optional)', hintText: '/marketplace/', helperText: 'A page on this site, starting with /')),
+        ],
         if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         const SizedBox(height: 12),
-        FilledButton(onPressed: _busy ? null : _post, child: Text(_busy ? 'Posting...' : 'Post')),
+        FilledButton(onPressed: _busy ? null : _post, child: Text(_busy ? 'Sending...' : (widget.official && !widget.isAdmin ? 'Send for approval' : 'Post'))),
       ]),
     );
   }

@@ -18,6 +18,8 @@ urlpatterns = [
     path('auth/social/complete/', soc.social_complete),
     path('social/feed/', st.feed),
     path('social/official/', st.official),
+    path('social/official/settings/', st.official_settings),
+    path('social/post/<int:pk>/review/', st.review_post),
     path('social/search/', st.search),
     path('social/u/<int:uid>/', st.profile),
     path('social/u/<int:uid>/follow/', st.follow),

@@ -43,10 +43,41 @@ def search(request):
     return JsonResponse({'users': users})
 
 
-@endpoint('GET')
+@endpoint('GET', staff='any')
 def official(request):
     rows = S._annotate(S.visible_posts(request.user).filter(official=True))[:30]
-    return JsonResponse({'profile': S.official_json(request), 'posts': [S.post_json(request, p) for p in rows]})
+    out = {'profile': S.official_json(request), 'posts': [S.post_json(request, p) for p in rows],
+           'staff': request.user.role in STAFF_ROLES, 'is_admin': S.is_admin(request.user), 'pending': []}
+    # admins see every post waiting for approval, other staff only their own
+    for x in S.pending_for(request.user):
+        out['pending'].append({'id': x.pk, 'caption': x.caption, 'author': x.author.name, 'cta': x.cta_label,
+                               'mine': x.author_id == request.user.pk,
+                               'photos': [S._url(request, f.image) for f in x.photos.all()],
+                               'created': x.created.isoformat()})
+    return JsonResponse(out)
+
+
+@endpoint('POST', rate=('soc-official', 20, 3600), staff=True)
+def official_settings(request):
+    """Admin only: change the picture and the description of the CircularAI page."""
+    d = data(request)
+    try:
+        S.update_official(request.user, bio=d.get('bio') if 'bio' in d else None, avatar=request.FILES.get('avatar'))
+    except ValidationError as e:
+        return err(' '.join(e.messages), 403)
+    return JsonResponse({'profile': S.official_json(request)})
+
+
+@endpoint('POST', rate=('soc-review', 60, 3600), staff=True)
+def review_post(request, pk):
+    """Admin only: approve or reject an official post that another staff member submitted."""
+    p = get_object_or_404(Post, pk=pk, official=True)
+    approve = str(data(request).get('approve', '')).lower() in ('1', 'true')
+    try:
+        S.review_post(request.user, p, approve)
+    except ValidationError as e:
+        return err(' '.join(e.messages), 403)
+    return _ok(ok=True, status=p.status)
 
 
 @endpoint('GET')
@@ -58,7 +89,7 @@ def profile(request, uid):
     return JsonResponse({'profile': S.profile_json(request, u), 'posts': [S.post_json(request, p) for p in rows]})
 
 
-@endpoint('GET')
+@endpoint('GET', staff='any')
 def post_detail(request, pk):
     p = _post(request, pk)
     S.count_view(request, p)
@@ -66,31 +97,34 @@ def post_detail(request, pk):
     return JsonResponse({'post': S.post_json(request, p), 'comments': [S.comment_json(request, c) for c in cs]})
 
 
-@endpoint('POST', rate=('soc-new', 10, 3600))
+@endpoint('POST', rate=('soc-new', 10, 3600), staff='any')
 def new_post(request):
     try:
-        p = S.create_post(request.user, request.POST.get('caption', ''), request.FILES.getlist('photos'))
+        p = S.create_post(request.user, request.POST.get('caption', ''), request.FILES.getlist('photos'),
+                          request.POST.get('cta_label', ''), request.POST.get('cta_url', ''))
     except ValidationError as e:
         return err(' '.join(e.messages))
-    return _ok(id=p.pk)
+    return _ok(id=p.pk, pending=p.status == 'pending')
 
 
-@endpoint('POST')
+@endpoint('POST', staff='any')
 def delete_post(request, pk):
-    p = get_object_or_404(Post, pk=pk, author=request.user)
+    p = get_object_or_404(Post, pk=pk)
+    if p.author_id != request.user.pk and request.user.role not in STAFF_ROLES:
+        raise Http404
     p.removed = True
     p.save(update_fields=['removed'])
     return _ok(ok=True)
 
 
-@endpoint('POST', rate=('soc-like', 120, 3600))
+@endpoint('POST', rate=('soc-like', 120, 3600), staff='any')
 def like(request, pk):
     p = _post(request, pk)
     on = S.toggle_like(request.user, p)
     return _ok(liked=on, likes=p.likes.count())
 
 
-@endpoint('POST', rate=('soc-comment', 40, 3600))
+@endpoint('POST', rate=('soc-comment', 40, 3600), staff='any')
 def comment(request, pk):
     p = _post(request, pk)
     try:
@@ -101,7 +135,7 @@ def comment(request, pk):
     return JsonResponse({'comment': S.comment_json(request, c)})
 
 
-@endpoint('POST')
+@endpoint('POST', staff='any')
 def delete_comment(request, pk):
     c = get_object_or_404(Comment, pk=pk)
     if request.user.pk not in (c.user_id, c.post.author_id):
