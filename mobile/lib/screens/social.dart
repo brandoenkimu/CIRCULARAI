@@ -691,7 +691,9 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
 
   Future<void> _follow() async {
     try {
-      final r = await Session.read(context).api.post('social/u/${_p!['id']}/follow/');
+      final r = await Session.read(context)
+          .api
+          .post(widget.official ? 'social/official/follow/' : 'social/u/${_p!['id']}/follow/');
       setState(() {
         _p!['is_following'] = r['following'];
         _p!['followers'] = (_p!['followers'] as int) + (r['following'] == true ? 1 : -1);
@@ -784,7 +786,10 @@ class _SocialProfileScreenState extends State<SocialProfileScreen> {
                               final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => EditProfileScreen(profile: p)));
                               if (ok == true) _load();
                             }, child: const Text('Edit profile'))
-                          else if (p['official'] != true) ...[
+                          else if (p['official'] == true) ...[
+                            if (p['can_follow'] == true)
+                              FilledButton(onPressed: _follow, child: Text(p['is_following'] == true ? 'Following' : 'Follow')),
+                          ] else ...[
                             if (!Session.read(context).isStaff)
                             FilledButton(onPressed: _follow, child: Text(p['is_following'] == true ? 'Following' : 'Follow')),
                             if (p['can_chat'] == true)

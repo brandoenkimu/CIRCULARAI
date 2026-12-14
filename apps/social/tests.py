@@ -260,3 +260,47 @@ class StaffAppSocialTests(TestCase):
         # members never get the staff right
         d = self.client.get('/api/v1/social/feed/', **self.H('generator')).json()
         self.assertEqual(d['posts'], [])
+
+
+class FollowOfficialTests(TestCase):
+    def setUp(self):
+        from apps.api.models import ApiToken
+        mk = lambda e, r: User.objects.create_user(e, 'pw12345678', name=e.split('@')[0], role=r)
+        self.admin, self.gen, self.buy = mk('adm@x.com', 'admin'), mk('gen@x.com', 'generator'), mk('buy@x.com', 'buyer')
+        self.tok = ApiToken.issue(self.gen)
+
+    def test_member_follows_and_unfollows_on_web(self):
+        self.client.force_login(self.gen)
+        html = self.client.get('/social/circularai/').content.decode()
+        self.assertIn('id="followBtn"', html)
+        self.assertTrue(self.client.post('/social/circularai/follow/').json()['following'])
+        self.assertIn('Following', self.client.get('/social/circularai/').content.decode())
+        self.assertEqual(self.client.get('/social/circularai/').context['p']['followers'], 1)
+        self.assertFalse(self.client.post('/social/circularai/follow/').json()['following'])
+        self.assertEqual(self.client.get('/social/circularai/').context['p']['followers'], 0)
+
+    def test_staff_cannot_follow_and_see_no_button(self):
+        self.client.force_login(self.admin)
+        self.assertNotIn('id="followBtn"', self.client.get('/social/circularai/').content.decode())
+        self.assertEqual(self.client.post('/social/circularai/follow/').status_code, 403)
+
+    def test_app_follow_feed_and_announcement(self):
+        from apps.core.models import Notification
+        H = {'HTTP_AUTHORIZATION': f'Bearer {self.tok}'}
+        d = self.client.get('/api/v1/social/official/', **H).json()
+        self.assertTrue(d['profile']['can_follow'])
+        self.assertFalse(d['profile']['is_following'])
+        # not following: the official post is not in the Following tab
+        self.client.force_login(self.admin)
+        self.client.post('/social/new/', {'caption': 'before', 'photos': png()})
+        self.assertEqual(self.client.get('/api/v1/social/feed/?tab=following', **H).json()['posts'], [])
+        r = self.client.post('/api/v1/social/official/follow/', **H).json()
+        self.assertTrue(r['following'])
+        self.assertEqual(r['followers'], 1)
+        self.assertEqual([p['caption'] for p in self.client.get('/api/v1/social/feed/?tab=following', **H).json()['posts']], ['before'])
+        # a new official post notifies followers only
+        self.client.force_login(self.admin)
+        self.client.post('/social/new/', {'caption': 'big news', 'photos': png()})
+        self.assertTrue(Notification.objects.filter(user=self.gen, title__contains='big news').exists())
+        self.assertFalse(Notification.objects.filter(user=self.buy, title__contains='big news').exists())
+        self.assertFalse(self.client.post('/api/v1/social/official/follow/', **H).json()['following'])

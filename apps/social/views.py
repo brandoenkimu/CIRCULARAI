@@ -146,6 +146,16 @@ def delete_comment(request, pk):
 
 @login_required
 @require_POST
+def follow_official(request):
+    try:
+        on = S.toggle_follow_official(request.user)
+    except ValidationError as e:
+        return _bad(e, 403)
+    return JsonResponse({'following': on})
+
+
+@login_required
+@require_POST
 def follow(request, uid):
     u = get_object_or_404(U, pk=uid)
     if not S.can_view_user(request.user, u):

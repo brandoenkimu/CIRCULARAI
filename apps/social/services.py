@@ -13,7 +13,7 @@ from django.core.files.base import ContentFile
 from django.db.models import Count, F, Q
 from django.utils import timezone
 from apps.accounts.models import STAFF_ROLES, User
-from .models import Block, Comment, Follow, Like, OfficialPage, Post, PostPhoto, SocialProfile
+from .models import Block, Comment, Follow, Like, OfficialFollow, OfficialPage, Post, PostPhoto, SocialProfile
 
 MAX_PHOTOS = 4
 MAX_BYTES = 6 * 1024 * 1024
@@ -98,7 +98,10 @@ def feed(viewer, tab='foryou', before=None, size=12):
     qs = visible_posts(viewer)
     if tab == 'following' and viewer.is_authenticated:
         ids = Follow.objects.filter(follower=viewer).values_list('following_id', flat=True)
-        qs = qs.filter(Q(author_id__in=list(ids)) | Q(official=True))
+        cond = Q(author_id__in=list(ids))
+        if follows_official(viewer):  # official posts appear here only for people who follow the page
+            cond |= Q(official=True)
+        qs = qs.filter(cond)
     if before:
         qs = qs.filter(pk__lt=before)
     return _annotate(qs)[:size]
@@ -212,13 +215,36 @@ def profile_json(request, u):
     }
 
 
+def follows_official(user):
+    return bool(user.is_authenticated and user.role not in STAFF_ROLES
+                and OfficialFollow.objects.filter(user=user).exists())
+
+
+def toggle_follow_official(user):
+    """Any member can follow or unfollow the official page. Staff run the page, so they do not follow it."""
+    if user.role in STAFF_ROLES:
+        raise ValidationError('Staff manage this page and do not follow it.')
+    obj, made = OfficialFollow.objects.get_or_create(user=user)
+    if not made:
+        obj.delete()
+    return made
+
+
+def _announce(post):
+    """Tell the people who follow the official page that something new is live."""
+    text = (post.caption or 'New post').strip().replace('\n', ' ')[:70]
+    for u in User.objects.filter(follows_official__isnull=False, is_active=True)[:1000]:
+        _notify(u, f'CircularAI: {text}', f'/social/post/{post.pk}/')
+
+
 def official_json(request):
     P = Post
     return {'id': 0, 'name': OFFICIAL['name'], 'role': 'official', 'role_label': 'Official page',
-            'area': 'Kenya', 'bio': official_page().bio, 'avatar': _url(request, official_page().avatar), 'followers': 0, 'following': 0, 'posts': P.objects.filter(official=True, removed=False).count(),
+            'area': 'Kenya', 'bio': official_page().bio, 'avatar': _url(request, official_page().avatar), 'followers': OfficialFollow.objects.count(), 'following': 0, 'posts': P.objects.filter(official=True, removed=False).count(),
             'likes': Like.objects.filter(post__official=True).count(),
             'views': sum(P.objects.filter(official=True).values_list('views', flat=True)),
-            'me': False, 'is_following': False, 'online': False,
+            'me': False, 'is_following': follows_official(request.user), 'online': False,
+            'can_follow': bool(request.user.is_authenticated and request.user.role not in STAFF_ROLES),
             'shop': {'label': 'Start recycling', 'items': [
                 {'title': 'Scan your waste', 'sub': 'AI tells you what it is worth', 'url': '/scan/', 'kind': 'link'},
                 {'title': 'Marketplace', 'sub': 'Buy and sell sorted recyclables', 'url': '/marketplace/', 'kind': 'link'},
@@ -257,6 +283,9 @@ def create_post(user, caption, files, cta_label='', cta_url=''):
     if p.status == 'pending':  # tell every admin there is something to approve
         for a in User.objects.filter(role='admin', is_active=True):
             _notify(a, f'{user.name} wants to post on the CircularAI page', '/social/circularai/#review')
+    else:
+        if staff:
+            _announce(p)
     return p
 
 
@@ -275,6 +304,8 @@ def review_post(admin, post, approve):
         raise ValidationError('Only an admin can review a waiting post.')
     post.status = 'published' if approve else 'rejected'
     post.save(update_fields=['status'])
+    if approve:
+        _announce(post)
     if post.author_id != admin.pk:
         _notify(post.author, 'Your CircularAI post was ' + ('approved and is live' if approve else 'not approved'),
                 '/social/circularai/')

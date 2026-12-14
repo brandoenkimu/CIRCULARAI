@@ -8,7 +8,7 @@
         <div class="flex-grow-1">
           <h1 class="h3 mb-0">{{ p.name }}{% if official %} <span class="badge badge-soft" title="Official account">✓ Official</span>{% endif %}</h1>
           <div class="text-secondary small">{{ p.role_label }} · {{ p.area }}{% if p.online %} · <span class="text-success">online</span>{% endif %}</div>
-          <div class="soc-stats my-2"><span><b>{{ p.following }}</b> Following</span><span><b>{{ p.followers }}</b> Followers</span><span><b>{{ p.likes }}</b> Likes</span><span><b>{{ p.views }}</b> Views</span></div>
+          <div class="soc-stats my-2"><span><b>{{ p.following }}</b> Following</span><span><b id="fCount">{{ p.followers }}</b> Followers</span><span><b>{{ p.likes }}</b> Likes</span><span><b>{{ p.views }}</b> Views</span></div>
           <div id="bio">{{ p.bio }}</div>
         </div>
       </div>
@@ -17,6 +17,7 @@
           <button class="btn btn-accent" id="editBtn" type="button">Edit profile</button>
           <button class="btn btn-ghost" id="newPostBtn" type="button">New post</button>
         {% elif official %}
+          {% if not user.is_staff_member %}<button class="btn btn-accent" id="followBtn" data-url="{% url 'social-official-follow' %}" type="button">{% if p.is_following %}Following{% else %}Follow{% endif %}</button>{% endif %}
           {% if user.is_staff_member %}<button class="btn btn-accent" id="newPostBtn" type="button">{% if is_admin %}New official post{% else %}Suggest a post{% endif %}</button>{% endif %}
           {% if is_admin %}<button class="btn btn-ghost" id="editBtn" type="button">Edit page</button>{% endif %}
         {% elif not official %}

@@ -197,7 +197,14 @@
     };
   });
   var fb = $('#followBtn');
-  if (fb) fb.onclick = function () { post('/social/u/' + fb.dataset.uid + '/follow/').then(function (j) { if (j.following != null) { fb.textContent = j.following ? 'Following' : 'Follow'; } }); };
+  if (fb) fb.onclick = function () {
+    post(fb.dataset.url || '/social/u/' + fb.dataset.uid + '/follow/').then(function (j) {
+      if (j.following == null) return;
+      var was = fb.textContent === 'Following';
+      fb.textContent = j.following ? 'Following' : 'Follow';
+      var n = $('#fCount'); if (n && was !== !!j.following) n.textContent = Math.max(0, (parseInt(n.textContent, 10) || 0) + (j.following ? 1 : -1));
+    });
+  };
 
   // ---- emoji picker (own small panel, no outside library) ----
   var EMOJI = '😀 😁 😂 🤣 😊 😍 😘 😎 🤩 🥳 😇 🙂 😉 😋 🤔 😮 😢 😭 😡 🥺 👍 👎 👏 🙌 🙏 💪 👌 ✌️ 🤝 👋 ❤️ 🧡 💛 💚 💙 💜 🔥 ✨ 🎉 💯 ♻️ 🌍 🌱 🌿 🌳 ♻ 🗑️ 🧴 📦 🥫 🍾 🛍️ 🚛 🚚 🏭 🏪 💰 💵 📈 ⭐ 🌟 ✅ ❌ 👀 🙈 😅 😬 🤗 😴 🤯 😜 🙄 😏'.split(' ');

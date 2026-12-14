@@ -6,7 +6,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from apps.accounts.models import STAFF_ROLES
 from apps.social import services as S
-from apps.social.models import Block, Comment, Post, Report
+from apps.social.models import Block, Comment, OfficialFollow, Post, Report
 from .core import data, endpoint, err
 from django.http import JsonResponse
 
@@ -142,6 +142,16 @@ def delete_comment(request, pk):
         raise Http404
     S.remove_comment(c)
     return _ok(ok=True)
+
+
+@endpoint('POST', rate=('soc-follow', 60, 3600))
+def follow_official(request):
+    """Follow or unfollow the official CircularAI page (members only)."""
+    try:
+        on = S.toggle_follow_official(request.user)
+    except ValidationError as e:
+        return err(' '.join(e.messages), 403)
+    return _ok(following=on, followers=OfficialFollow.objects.count())
 
 
 @endpoint('POST')
