@@ -120,7 +120,7 @@
   function cmtRow(c, small) {
     var r = el('div', 'soc-cm'); var l = el('a', null); l.href = '/social/u/' + c.user.id + '/'; l.appendChild(ava(c.user, small ? 'xs' : 'sm'));
     var b = el('div', 'flex-grow-1 min-w-0'); var bub = el('div', 'soc-bub');
-    bub.appendChild(el('b', null, c.user.name));
+    var nm = el('a', 'soc-nm'); nm.href = l.href; nm.appendChild(el('b', null, c.user.name)); bub.appendChild(nm); // name opens the profile, like the picture
     var t = el('div', 'soc-bub-t');
     if (c.reply_to) t.appendChild(el('span', 'soc-at', c.reply_to + ' '));
     t.appendChild(document.createTextNode(c.body)); bub.appendChild(t); b.appendChild(bub);
@@ -150,7 +150,11 @@
         var f = replyForm(th, cc, rbox, function (nc) { count++; addReply(nc); show(true); }); row._body.appendChild(f);
         var i = f.querySelector('input'); i.value = ''; i.focus();
       };
-      if (S.me) row._acts.appendChild(rp);
+      var lk = el('button', 'soc-link soc-clike', ''); lk.type = 'button';
+      function paint() { lk.textContent = (cc.liked ? '❤️ ' : '🤍 ') + (cc.likes || 0); lk.setAttribute('aria-pressed', cc.liked ? 'true' : 'false'); lk.setAttribute('aria-label', cc.liked ? 'Unlike comment' : 'Like comment'); }
+      paint();
+      lk.onclick = function () { post('/social/comment/' + cc.id + '/like/').then(function (j) { if (j.liked != null) { cc.liked = j.liked; cc.likes = j.likes; paint(); } }); };
+      if (S.me) { row._acts.appendChild(lk); row._acts.appendChild(rp); } else row._acts.appendChild(lk);
       if (cc.mine) { var d = el('button', 'soc-link', 'Delete'); d.type = 'button'; d.onclick = function () { post('/social/comment/' + cc.id + '/delete/').then(function () { (isReply ? row : th).remove(); }); }; row._acts.appendChild(d); }
     }
     function show(v) { open = v; rbox.hidden = !v; if (toggle) toggle.textContent = count ? (v ? 'Hide replies' : 'View ' + count + (count === 1 ? ' reply' : ' replies')) : ''; if (!toggle && count) mk(); }

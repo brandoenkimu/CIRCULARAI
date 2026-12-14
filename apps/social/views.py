@@ -136,6 +136,16 @@ def comment(request, pk):
 
 @login_required
 @require_POST
+@limit('social-clike', 200, 3600)
+def like_comment(request, pk):
+    c = get_object_or_404(Comment, pk=pk, removed=False)
+    _post_or_404(request, c.post_id)  # the comment must be on a post this person can see
+    on = S.toggle_comment_like(request.user, c)
+    return JsonResponse({'liked': on, 'likes': c.likes.count()})
+
+
+@login_required
+@require_POST
 def delete_comment(request, pk):
     c = get_object_or_404(Comment, pk=pk)
     if request.user.pk not in (c.user_id, c.post.author_id) and request.user.role not in STAFF_ROLES:

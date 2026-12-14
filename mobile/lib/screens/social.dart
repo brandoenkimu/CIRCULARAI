@@ -504,6 +504,40 @@ class _PostScreenState extends State<PostScreen> {
     }
   }
 
+  /// Heart or un-heart a comment.
+  Future<void> _likeComment(Map<String, dynamic> c) async {
+    final was = c['liked'] == true;
+    setState(() {
+      c['liked'] = !was; // show the change at once, the server answer corrects it
+      c['likes'] = ((c['likes'] as int?) ?? 0) + (was ? -1 : 1);
+    });
+    try {
+      final r = await Session.read(context).api.post('social/comment/${c['id']}/like/');
+      if (mounted) {
+        setState(() {
+          c['liked'] = r['liked'];
+          c['likes'] = r['likes'];
+        });
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          c['liked'] = was;
+          c['likes'] = ((c['likes'] as int?) ?? 0) + (was ? 1 : -1);
+        });
+        _toast(context, e.message);
+      }
+    }
+  }
+
+  /// Tap a commenter's picture or name to open their profile (staff open the official page).
+  void _openUser(Map<String, dynamic> who) {
+    Navigator.push(context, MaterialPageRoute(
+        builder: (_) => who['official'] == true || who['id'] == 0 || const {'support', 'developer', 'maintenance', 'analyst', 'hr', 'admin'}.contains(who['role'])
+            ? const SocialProfileScreen(official: true)
+            : SocialProfileScreen(uid: who['id'] as int)));
+  }
+
   void _reply(Map<String, dynamic> c) {
     setState(() => _replyTo = c);
     _focus.requestFocus();
@@ -514,7 +548,10 @@ class _PostScreenState extends State<PostScreen> {
     return Padding(
       padding: EdgeInsets.fromLTRB(reply ? 52 : 14, 6, 14, 2),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SocialAvatar(c['user'] as Map<String, dynamic>, size: reply ? 26 : 34),
+        GestureDetector(
+          onTap: () => _openUser(c['user'] as Map<String, dynamic>),
+          child: SocialAvatar(c['user'] as Map<String, dynamic>, size: reply ? 26 : 34),
+        ),
         const SizedBox(width: 8),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -522,7 +559,10 @@ class _PostScreenState extends State<PostScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(16)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text((c['user'] as Map)['name'] as String, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                GestureDetector(
+                  onTap: () => _openUser(c['user'] as Map<String, dynamic>),
+                  child: Text((c['user'] as Map)['name'] as String, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                ),
                 Text.rich(TextSpan(children: [
                   if (c['reply_to'] != null)
                     TextSpan(text: '${c['reply_to']} ', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w600)),
@@ -531,6 +571,13 @@ class _PostScreenState extends State<PostScreen> {
               ]),
             ),
             Row(children: [
+              TextButton.icon(
+                style: TextButton.styleFrom(minimumSize: const Size(0, 28), padding: const EdgeInsets.symmetric(horizontal: 10)),
+                onPressed: () => _likeComment(c),
+                icon: Icon(c['liked'] == true ? Icons.favorite : Icons.favorite_border,
+                    size: 16, color: c['liked'] == true ? Colors.redAccent : null),
+                label: Text('${(c['likes'] as int?) ?? 0}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              ),
               TextButton(
                 style: TextButton.styleFrom(minimumSize: const Size(0, 28), padding: const EdgeInsets.symmetric(horizontal: 10)),
                 onPressed: () => _reply(c),

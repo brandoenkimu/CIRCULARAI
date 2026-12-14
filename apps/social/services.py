@@ -10,10 +10,10 @@ import io
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-from django.db.models import Count, F, Q
+from django.db.models import Count, Exists, F, OuterRef, Q
 from django.utils import timezone
 from apps.accounts.models import STAFF_ROLES, User
-from .models import Block, Comment, Follow, Like, OfficialFollow, OfficialPage, Post, PostPhoto, SocialProfile
+from .models import Block, Comment, CommentLike, Follow, Like, OfficialFollow, OfficialPage, Post, PostPhoto, SocialProfile
 
 MAX_PHOTOS = 4
 MAX_BYTES = 6 * 1024 * 1024
@@ -162,7 +162,10 @@ def comment_json(request, c):
             'parent': c.parent_id, 'reply_to': c.reply_to.name if c.reply_to_id else None,
             'created': c.created.isoformat(),
             'mine': request.user.is_authenticated and c.user_id == request.user.pk,
-            'can_delete': bool(request.user.is_authenticated and request.user.role in STAFF_ROLES)}
+            'can_delete': bool(request.user.is_authenticated and request.user.role in STAFF_ROLES),
+            'likes': getattr(c, 'n_likes', None) if getattr(c, 'n_likes', None) is not None else c.likes.count(),
+            'liked': bool(getattr(c, 'i_liked', None)) if hasattr(c, 'i_liked')
+            else bool(request.user.is_authenticated and c.likes.filter(user=request.user).exists())}
 
 
 def shop(request, u):
@@ -349,6 +352,15 @@ def toggle_like(user, post):
     return made
 
 
+def toggle_comment_like(user, comment):
+    obj, made = CommentLike.objects.get_or_create(comment=comment, user=user)
+    if not made:
+        obj.delete()
+    elif comment.user_id != user.pk:
+        _notify(comment.user, f'{user.name} liked your comment', f'/social/post/{comment.post_id}/')
+    return made
+
+
 def add_comment(user, post, body, parent_id=None):
     body = (body or '').strip()[:300]
     if not body:
@@ -373,7 +385,11 @@ def add_comment(user, post, body, parent_id=None):
 def post_comments(post, viewer):
     """Visible comments of a post, oldest first. People the viewer blocked (or who blocked them) are left out."""
     hide = blocked_ids(viewer)
-    return post.comments.filter(removed=False).exclude(user_id__in=hide).select_related('user', 'reply_to')
+    qs = post.comments.filter(removed=False).exclude(user_id__in=hide).select_related('user', 'reply_to')
+    qs = qs.annotate(n_likes=Count('likes', distinct=True))
+    if viewer.is_authenticated:
+        qs = qs.annotate(i_liked=Exists(CommentLike.objects.filter(comment=OuterRef('pk'), user=viewer)))
+    return qs
 
 
 def remove_comment(c):

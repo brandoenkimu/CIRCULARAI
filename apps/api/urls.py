@@ -30,6 +30,7 @@ urlpatterns = [
     path('social/post/<int:pk>/delete/', st.delete_post),
     path('social/post/<int:pk>/like/', st.like),
     path('social/post/<int:pk>/comment/', st.comment),
+    path('social/comment/<int:pk>/like/', st.like_comment),
     path('social/comment/<int:pk>/delete/', st.delete_comment),
     path('social/report/', st.report),
     path('social/settings/', st.settings),

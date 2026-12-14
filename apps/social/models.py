@@ -76,6 +76,15 @@ class Follow(models.Model):
         unique_together = ('follower', 'following')
 
 
+class CommentLike(models.Model):
+    comment = models.ForeignKey(Comment, on_delete=models.CASCADE, related_name='likes')
+    user = models.ForeignKey(U, on_delete=models.CASCADE, related_name='comment_likes')
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('comment', 'user')
+
+
 class OfficialFollow(models.Model):
     """A member who follows the official CircularAI page (the page is not a user, so it has its own table)."""
     user = models.OneToOneField(U, on_delete=models.CASCADE, related_name='follows_official')

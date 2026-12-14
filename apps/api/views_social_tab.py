@@ -135,6 +135,14 @@ def comment(request, pk):
     return JsonResponse({'comment': S.comment_json(request, c)})
 
 
+@endpoint('POST', rate=('soc-clike', 200, 3600), staff='any')
+def like_comment(request, pk):
+    c = get_object_or_404(Comment, pk=pk, removed=False)
+    _post(request, c.post_id)
+    on = S.toggle_comment_like(request.user, c)
+    return _ok(liked=on, likes=c.likes.count())
+
+
 @endpoint('POST', staff='any')
 def delete_comment(request, pk):
     c = get_object_or_404(Comment, pk=pk)

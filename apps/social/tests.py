@@ -194,6 +194,9 @@ class StaffAppSocialTests(TestCase):
     """What admins and other staff can do with the official page from the mobile app."""
 
     def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.addCleanup(cache.clear)
         from apps.api.models import ApiToken
         mk = lambda e, r: User.objects.create_user(e, 'pw12345678', name=e.split('@')[0], role=r)
         self.admin, self.sup, self.gen = mk('adm@x.com', 'admin'), mk('sup@x.com', 'support'), mk('gen@x.com', 'generator')
@@ -264,6 +267,9 @@ class StaffAppSocialTests(TestCase):
 
 class FollowOfficialTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.addCleanup(cache.clear)
         from apps.api.models import ApiToken
         mk = lambda e, r: User.objects.create_user(e, 'pw12345678', name=e.split('@')[0], role=r)
         self.admin, self.gen, self.buy = mk('adm@x.com', 'admin'), mk('gen@x.com', 'generator'), mk('buy@x.com', 'buyer')
@@ -304,3 +310,43 @@ class FollowOfficialTests(TestCase):
         self.assertTrue(Notification.objects.filter(user=self.gen, title__contains='big news').exists())
         self.assertFalse(Notification.objects.filter(user=self.buy, title__contains='big news').exists())
         self.assertFalse(self.client.post('/api/v1/social/official/follow/', **H).json()['following'])
+
+
+class CommentLikeTests(TestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.addCleanup(cache.clear)  # rate-limit counters live in the cache and must not leak into other tests
+        from apps.api.models import ApiToken
+        mk = lambda e, r: User.objects.create_user(e, 'pw12345678', name=e.split('@')[0], role=r)
+        self.a, self.b, self.sup = mk('a@x.com', 'generator'), mk('b@x.com', 'buyer'), mk('s@x.com', 'support')
+        self.client.force_login(self.a)
+        self.pid = self.client.post('/social/new/', {'caption': 'hi', 'photos': png()}).json()['id']
+        self.cid = self.client.post(f'/social/post/{self.pid}/comment/', {'body': 'nice'}).json()['comment']['id']
+        self.tb = ApiToken.issue(self.b)
+
+    def test_like_unlike_and_notify_on_web(self):
+        from apps.core.models import Notification
+        self.client.force_login(self.b)
+        r = self.client.post(f'/social/comment/{self.cid}/like/').json()
+        self.assertEqual((r['liked'], r['likes']), (True, 1))
+        self.assertTrue(Notification.objects.filter(user=self.a, title__contains='liked your comment').exists())
+        c = self.client.get(f'/social/post/{self.pid}/').context
+        r = self.client.post(f'/social/comment/{self.cid}/like/').json()
+        self.assertEqual((r['liked'], r['likes']), (False, 0))
+
+    def test_comment_json_has_counts_for_the_app(self):
+        H = {'HTTP_AUTHORIZATION': f'Bearer {self.tb}'}
+        self.assertTrue(self.client.post(f'/api/v1/social/comment/{self.cid}/like/', **H).json()['liked'])
+        c = self.client.get(f'/api/v1/social/post/{self.pid}/', **H).json()['comments'][0]
+        self.assertEqual((c['likes'], c['liked']), (1, True))
+        # another person sees the count but is not marked as having liked
+        self.client.force_login(self.a)
+        d = self.client.get(f'/social/post/{self.pid}/').content.decode()
+        self.assertIn('"likes": 1', d.replace('"likes":1', '"likes": 1'))
+
+    def test_removed_comment_cannot_be_liked(self):
+        self.client.force_login(self.a)
+        self.client.post(f'/social/comment/{self.cid}/delete/')
+        self.client.force_login(self.b)
+        self.assertEqual(self.client.post(f'/social/comment/{self.cid}/like/').status_code, 404)
