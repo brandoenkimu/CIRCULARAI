@@ -22,7 +22,7 @@
           {% if is_admin %}<button class="btn btn-ghost" id="editBtn" type="button">Edit page</button>{% endif %}
         {% elif not official %}
           <button class="btn btn-accent" id="followBtn" data-uid="{{ p.id }}" type="button">{% if p.is_following %}Following{% else %}Follow{% endif %}</button>
-          {% if p.can_chat %}<a class="btn btn-ghost" href="{% url 'chat-start' p.id %}">Message</a>{% endif %}
+          {% if p.can_chat %}<form method="post" action="{% url 'chat-start' p.id %}" class="d-inline">{% csrf_token %}<button class="btn btn-ghost" type="submit">Message</button></form>{% endif %}
           <div class="dropdown"><button class="btn btn-ghost" data-bs-toggle="dropdown" aria-label="More" type="button">⋯</button>
             <ul class="dropdown-menu"><li><button class="dropdown-item" data-act="block" data-uid="{{ p.id }}" type="button">Block</button></li>
               <li><button class="dropdown-item" data-act="report-user" data-uid="{{ p.id }}" type="button">Report</button></li></ul></div>

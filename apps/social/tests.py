@@ -350,3 +350,20 @@ class CommentLikeTests(TestCase):
         self.client.post(f'/social/comment/{self.cid}/delete/')
         self.client.force_login(self.b)
         self.assertEqual(self.client.post(f'/social/comment/{self.cid}/like/').status_code, 404)
+
+
+class MessageButtonTests(TestCase):
+    def test_message_button_posts_to_chat_start(self):
+        from unittest import mock
+        from django.core.cache import cache
+        cache.clear()
+        a = User.objects.create_user('a1@x.com', 'pw12345678', name='A', role='generator')
+        b = User.objects.create_user('b1@x.com', 'pw12345678', name='B', role='collector')
+        self.client.force_login(a)
+        # chat is only offered between people who have a working relation; pretend they have one
+        with mock.patch('apps.chat.relations.can_chat', return_value=True), mock.patch('apps.chat.views.can_chat', return_value=True):
+            html = self.client.get(f'/social/u/{b.pk}/').content.decode()
+            self.assertIn('<form method="post" action="/chat/start/', html)  # a form, not a plain link
+            self.assertNotIn('<a class="btn btn-ghost" href="/chat/start/', html)
+            self.assertEqual(self.client.post(f'/chat/start/{b.pk}/').status_code, 302)
+        self.assertEqual(self.client.get(f'/chat/start/{b.pk}/').status_code, 405)  # a plain link can never work
