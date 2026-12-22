@@ -16,6 +16,7 @@ dependencies = [
   "psycopg[binary]",
   "cryptography",
   "pywebpush",
+  "segno",
 ]
 
 [tool.uv]
