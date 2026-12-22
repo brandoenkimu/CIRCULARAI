@@ -3,7 +3,10 @@
 {% block title %}Payments{% endblock %}
 {% block content %}
   <div class="eyebrow">Admin</div>
-  <h1 class="h2 mb-3">Payments and payouts</h1>
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+    <h1 class="h2 mb-0">Payments and payouts</h1>
+    {% include "partials/export_menu.html" with key="ledger" %}
+  </div>
   <div class="row g-3 mb-3">
     <div class="col-6 col-lg-3">
       <div class="card">
@@ -48,7 +51,7 @@
                                                                                                                                                                                                                                                                                                                                            minlength="6"
                                                                                                                                                                                                                                                                                                                                            maxlength="30"><button class="btn btn-sm btn-soft" name="mode" value="manual">Mark paid</button></form></td></tr>
 {% empty %}<tr><td class="text-secondary p-4">Nobody is owed anything right now.</td></tr>{% endfor %}</tbody></table></div></div>
-{% if payouts %}<h2 class="h6">Automated payouts</h2><div class="card mb-4"><div class="table-responsive"><table class="table mb-0 small"><tbody>{% for p in payouts %}<tr><td>{{ p.created|date:"d M H:i" }}</td><td>{{ p.user.name }}</td><td>KES {{ p.amount }}</td><td>{{ p.get_status_display }}</td><td>{{ p.receipt }}{{ p.result_desc }}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+{% if payouts %}<h2 class="h6">Automated payouts</h2><div class="card mb-4"><div class="table-responsive"><table class="table mb-0 small"><tbody>{% for p in payouts %}<tr><td>{{ p.created|date:"d M H:i" }}</td><td>{{ p.user.name }}</td><td>KES {{ p.amount }}</td><td>{{ p.get_status_display }}</td><td>{{ p.receipt }}{{ p.result_desc }}</td></tr>{% endfor %}</tbody></table></div></div>{% include "partials/pager.html" with page=payouts %}{% endif %}
 <h2 class="h6">Ledger</h2>
 <div class="card">
   <div class="table-responsive">
@@ -66,4 +69,5 @@
       </thead>
       <tbody>
       {% for t in rows %}<tr><td>{{ t.created|date:"d M H:i" }}</td><td>{{ t.get_kind_display }}</td><td>{{ t.payer.name|default:"Platform" }}</td><td>{{ t.payee.name|default:"Platform" }}</td><td class="text-end">{{ t.amount }}</td><td>{{ t.get_status_display }}</td><td>{{ t.reference }}</td></tr>{% endfor %}</tbody></table></div></div>
+      {% include "partials/pager.html" with page=rows %}
     {% endblock %}

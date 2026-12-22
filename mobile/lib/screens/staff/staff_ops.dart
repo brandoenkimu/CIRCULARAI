@@ -20,7 +20,7 @@ class _AdoptionScreenState extends State<AdoptionScreen> {
   Widget build(BuildContext context) {
     final s = ses(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Adoption')),
+      appBar: AppBar(title: const Text('Adoption'), actions: [exportAction(context, 'adoption')]),
       body: SafeArea(
         child: Loader(
           key: ValueKey(_key),
@@ -186,6 +186,7 @@ class AnalyticsScreen extends StatelessWidget {
     final s = ses(context);
     return StaffPage(
       title: 'Analytics',
+      actions: [exportAction(context, 'analytics')],
       load: () => s.api.get('staff/analytics/'),
       body: (context, d, reload) {
         final daily = rows(d['daily']);
@@ -373,7 +374,7 @@ class _MiningScreenState extends State<MiningScreen> {
   Widget build(BuildContext context) {
     final s = ses(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Data mining')),
+      appBar: AppBar(title: const Text('Data mining'), actions: [exportAction(context, 'mining')]),
       body: SafeArea(
         child: Loader(
           key: ValueKey(_k),
@@ -392,9 +393,9 @@ class _MiningScreenState extends State<MiningScreen> {
             const Section('Clusters (k-means)'),
             DataTree(d['clusters']),
             const Section('Association rules'),
-            DataTree(d['rules']),
+            _MiningList(d['rules']),
             const Section('Anomalies'),
-            DataTree(d['anomalies']),
+            _MiningList(d['anomalies']),
           ]),
         ),
       ),
@@ -608,5 +609,42 @@ class _Pivot extends StatelessWidget {
         ]),
       ),
     );
+  }
+}
+
+
+/// Rules and anomalies can run to hundreds of rows, so show a few and let the person ask for more.
+class _MiningList extends StatefulWidget {
+  final dynamic data;
+  const _MiningList(this.data);
+
+  @override
+  State<_MiningList> createState() => _MiningListState();
+}
+
+class _MiningListState extends State<_MiningList> {
+  int _shown = 8;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.data;
+    if (d is! List) return DataTree(d);
+    final more = d.length > _shown;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      DataTree(d.take(_shown).toList()),
+      Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text(more ? 'Showing $_shown of ${d.length}' : 'Showing all ${d.length}',
+            textAlign: TextAlign.center, style: TextStyle(color: mutedOf(context), fontSize: 12)),
+      ),
+      if (more)
+        Center(
+          child: OutlinedButton.icon(
+            onPressed: () => setState(() => _shown += 8),
+            icon: const Icon(Icons.expand_more),
+            label: const Text('Show more'),
+          ),
+        ),
+    ]);
   }
 }

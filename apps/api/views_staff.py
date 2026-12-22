@@ -82,6 +82,18 @@ TOOLS = {
 }
 
 
+def _paged(request, qs, per=25):
+    """?page=1&per=25 -> (rows, meta). Works on querysets and lists; meta is merged into the JSON answer."""
+    try:
+        per = min(max(int(request.GET.get('per', per)), 5), 100)
+        page = max(int(request.GET.get('page', 1)), 1)
+    except ValueError:
+        per, page = 25, 1
+    total = qs.count() if hasattr(qs, 'count') and not isinstance(qs, list) else len(qs)
+    rows = list(qs[(page - 1) * per : page * per])
+    return rows, {'page': page, 'per': per, 'total': total, 'has_more': page * per < total}
+
+
 def f(x):
     return float(x or 0)
 
@@ -744,10 +756,11 @@ def users(request):
         qs = qs.filter(role=request.GET['role'])
     from apps.core.adoption import install_map
 
-    rows = list(qs[:200])
+    rows, meta = _paged(request, qs)
     apps = install_map(rows)
     return JsonResponse(
         {
+            **meta,
             'items': [_user_row(u, apps) for u in rows],
             'roles': [r for r, _ in U._meta.get_field('role').choices],
         }
@@ -844,11 +857,14 @@ def audit_log(request):
     q = request.GET.get('q', '').strip()
     if q:
         qs = qs.filter(Q(action__icontains=q) | Q(actor__icontains=q) | Q(detail__icontains=q))
+    rows, meta = _paged(request, qs, 30)
     return JsonResponse(
         {
+            **meta,
             'intact': ok,
             'broken_at': bad,
             'total': AuditLog.objects.count(),
+            'matching': meta['total'],
             'items': [
                 {
                     'id': a.pk,
@@ -859,7 +875,7 @@ def audit_log(request):
                     'detail': a.detail,
                     'ip': a.ip,
                 }
-                for a in qs[:150]
+                for a in rows
             ],
         }
     )
@@ -893,7 +909,8 @@ def errors(request):
     qs = ErrorEvent.objects.all()
     if one.isdigit():
         qs = qs.filter(pk=int(one))
-    return JsonResponse({'items': [_error_row(e) for e in qs.order_by('-last_seen', '-created')[:100]]})
+    rows, meta = _paged(request, qs.order_by('-last_seen', '-created'), 20)
+    return JsonResponse({**meta, 'items': [_error_row(e) for e in rows]})
 
 
 @endpoint('GET', 'POST', staff=True, roles=('admin', 'analyst'))
@@ -1039,8 +1056,12 @@ def payments(request):
         .order_by('-t')
     )
     names = {u.pk: u for u in U.objects.filter(pk__in=[r['payee'] for r in owed])}
+    recent, meta = _paged(request, Transaction.objects.select_related('payer', 'payee'), 20)
     out.update(
         {
+            'page': meta['page'],
+            'total': meta['total'],
+            'has_more': meta['has_more'],
             'received': tot(kind='payment_in'),
             'owed_total': tot(status='owed'),
             'paid_total': tot(status='paid'),
@@ -1068,7 +1089,7 @@ def payments(request):
                     'payee': t.payee.name if t.payee else 'Platform',
                     'reference': t.reference,
                 }
-                for t in Transaction.objects.select_related('payer', 'payee')[:60]
+                for t in recent
             ],
         }
     )
@@ -1351,3 +1372,20 @@ def surveys(request):
             'comments': [r.answers['comment'] for r in req + sus if r.answers.get('comment')][:20],
         }
     )
+
+
+@endpoint('POST', staff=True, rate=('export-link', 20, 60))
+def export_link(request):
+    """The app asks for a report; it gets a five-minute signed link to open in the phone's browser."""
+    from apps.core import export_views
+    from apps.core.report_data import REPORTS
+
+    body = data(request)
+    key, fmt = body.get('key', ''), body.get('fmt', 'xlsx')
+    if key not in REPORTS:
+        return err('Unknown report.', 404)
+    if request.user.role not in REPORTS[key][0]:
+        return err('Your role cannot download this report.', 403)
+    if fmt not in export_views.FORMATS:
+        return err('Choose xlsx, pdf or csv.', 400)
+    return JsonResponse({'url': export_views.make_link(request, request.user, key, fmt), 'expires_in': export_views.LINK_SECONDS})

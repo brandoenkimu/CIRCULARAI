@@ -154,7 +154,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   Widget build(BuildContext context) {
     final s = ses(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Users')),
+      appBar: AppBar(title: const Text('Users'), actions: [exportAction(context, 'members')]),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _invite,
         icon: const Icon(Icons.person_add_alt_1),
@@ -217,8 +217,12 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                   ),
                   const SizedBox(height: 8),
                   if (items.isEmpty) const EmptyState(icon: Icons.group_outlined, title: 'No users found'),
-                  for (final u in items)
-                    Padding(
+                  MoreItems(
+                    key: ValueKey('u$_key$_q$_role'),
+                    first: items,
+                    hasMore: d['has_more'] == true,
+                    fetch: (p) => s.api.get('staff/users/', query: {if (_q.isNotEmpty) 'q': _q, if (_role.isNotEmpty) 'role': _role, 'page': '$p'}),
+                    builder: (context, u) => Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Panel(
                         onTap: () => _manage(u, roles),
@@ -243,6 +247,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                         ]),
                       ),
                     ),
+                  ),
                 ]);
               },
             ),
@@ -268,7 +273,7 @@ class _AuditScreenState extends State<AuditScreen> {
   Widget build(BuildContext context) {
     final s = ses(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Audit log')),
+      appBar: AppBar(title: const Text('Audit log'), actions: [exportAction(context, 'audit')]),
       body: SafeArea(
         child: Column(children: [
           Padding(
@@ -300,8 +305,12 @@ class _AuditScreenState extends State<AuditScreen> {
                   ]),
                 ),
                 const SizedBox(height: 10),
-                for (final a in rows(d['items']))
-                  Padding(
+                MoreItems(
+                  key: ValueKey('a$_q'),
+                  first: rows(d['items']),
+                  hasMore: d['has_more'] == true,
+                  fetch: (p) => s.api.get('staff/audit/', query: {if (_q.isNotEmpty) 'q': _q, 'page': '$p'}),
+                  builder: (context, a) => Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Panel(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -317,6 +326,7 @@ class _AuditScreenState extends State<AuditScreen> {
                       ]),
                     ),
                   ),
+                ),
               ]),
             ),
           ),
@@ -335,6 +345,7 @@ class ErrorsScreen extends StatelessWidget {
     final s = ses(context);
     return StaffPage(
       title: 'Error log',
+      actions: [exportAction(context, 'errors')],
       load: () => s.api.get('staff/errors/'),
       body: (context, d, reload) {
         final items = rows(d['items']);
@@ -349,8 +360,11 @@ class ErrorsScreen extends StatelessWidget {
               style: TextStyle(color: mutedOf(context), fontSize: 12.5),
             ),
           ),
-          for (final e in items)
-            Padding(
+          MoreItems(
+            first: items,
+            hasMore: d['has_more'] == true,
+            fetch: (p) => s.api.get('staff/errors/', query: {'page': '$p'}),
+            builder: (context, e) => Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Panel(
                 onTap: () async {
@@ -374,6 +388,7 @@ class ErrorsScreen extends StatelessWidget {
                 ]),
               ),
             ),
+          ),
         ];
       },
     );
@@ -488,6 +503,7 @@ class AdminPaymentsScreen extends StatelessWidget {
     final s = ses(context);
     return StaffPage(
       title: 'Payments',
+      actions: [exportAction(context, 'ledger')],
       load: () => s.api.get('staff/payments/'),
       body: (context, d, reload) {
         Future<void> pay(Map<String, dynamic> o, bool b2c) async {
@@ -537,8 +553,12 @@ class AdminPaymentsScreen extends StatelessWidget {
               ),
             ),
           const Section('Recent transactions'),
-          for (final t in rows(d['recent']))
-            Padding(
+          MoreItems(
+            first: rows(d['recent']),
+            hasMore: d['has_more'] == true,
+            fetch: (p) => s.api.get('staff/payments/', query: {'page': '$p'}),
+            itemsKey: 'recent',
+            builder: (context, t) => Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Panel(
                 child: Row(children: [
@@ -553,6 +573,7 @@ class AdminPaymentsScreen extends StatelessWidget {
                 ]),
               ),
             ),
+          ),
         ];
       },
     );

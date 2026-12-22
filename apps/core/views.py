@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from .paging import paginate
 from django.db import connection
 from django.db.models import Count, Q, Sum
 from django.db.models.functions import TruncDate
@@ -190,7 +191,7 @@ def notifications(request):
     if request.method == 'POST':
         Notification.objects.filter(user=request.user, read=False).update(read=True)
         return redirect(request.POST.get('next') or 'notifications')
-    items = list(Notification.objects.filter(user=request.user)[:200])
+    items = list(Notification.objects.filter(user=request.user)[:500])
     counts = {'all': len(items), 'unread': 0}
     for n in items:
         n.kind = kind_of(n.url)
@@ -210,7 +211,7 @@ def notifications(request):
     return render(
         request,
         'core/notifications.html',
-        {'items': items[:60], 'tabs': tabs, 'f': f, 'unread': counts['unread']},
+        {'items': paginate(request, items, 25), 'tabs': tabs, 'f': f, 'unread': counts['unread']},
     )
 
 
@@ -375,7 +376,8 @@ def admin_users(request):
 
         has = AppInstall.objects.values('user_id')
         qs = qs.filter(pk__in=has) if app == 'yes' else qs.exclude(pk__in=has).filter(role__in=MEMBER_ROLES)
-    users = list(qs[:200])
+    users_page = paginate(request, qs, 25, 'page')
+    users = list(users_page)
     from .adoption import install_map
 
     apps_by_user = install_map(users)
@@ -387,6 +389,7 @@ def admin_users(request):
         {
             'app': app,
             'users': users,
+            'users_page': users_page,
             'roles': U._meta.get_field('role').choices,
             'q': q,
             'role': request.GET.get('role', ''),
@@ -553,7 +556,7 @@ def admin_errors(request):
         request,
         'console/errors.html',
         {
-            'rows': qs.order_by('-last_seen', '-created')[:100],
+            'rows': paginate(request, qs.order_by('-last_seen', '-created'), 20),
             'show': show,
             'n_open': ErrorEvent.objects.filter(status='open').count(),
             'n_critical': ErrorEvent.objects.filter(severity='critical', status='open').count(),
@@ -716,8 +719,8 @@ def admin_mining(request):
         'console/mining.html',
         {
             'clusters': analytics.kmeans(k),
-            'rules': analytics.association_rules(),
-            'anoms': analytics.anomalies(),
+            'rules': paginate(request, analytics.association_rules(), 8, 'rp'),
+            'anoms': paginate(request, analytics.anomalies(), 8, 'ap'),
             'k': k,
         },
     )

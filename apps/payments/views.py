@@ -4,6 +4,7 @@ Daraja POSTs result to /payments/mpesa/callback/<secret>/ -> Payment + Order upd
 """
 
 import json
+from apps.core.paging import paginate
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -258,10 +259,10 @@ def console(request):
             'paid_total': tot(status='paid'),
             'fees': tot(kind='platform_fee'),
             'owed': owed,
-            'rows': Transaction.objects.select_related('payer', 'payee')[:80],
+            'rows': paginate(request, Transaction.objects.select_related('payer', 'payee'), 25, 'page'),
             'tariff': settings.TARIFF,
             'b2c': daraja.b2c_configured(),
-            'payouts': Payout.objects.select_related('user')[:15],
+            'payouts': paginate(request, Payout.objects.select_related('user'), 10, 'pp'),
         },
     )
 

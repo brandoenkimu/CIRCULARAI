@@ -3,7 +3,10 @@
 {% block title %}Analytics{% endblock %}
 {% block content %}
   <div class="eyebrow">Predictive Waste Analytics</div>
-  <h1 class="h2 mb-3">Analytics</h1>
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+    <h1 class="h2 mb-0">Analytics</h1>
+    {% include "partials/export_menu.html" with key="analytics" %}
+  </div>
   <div class="card mb-3" id="adoption"><div class="card-body">
     <div class="d-flex justify-content-between align-items-baseline flex-wrap gap-2 mb-3">
       <div><div class="cap">Adoption</div><div class="small text-secondary">How many members signed up, installed the app and actually use it.</div></div>

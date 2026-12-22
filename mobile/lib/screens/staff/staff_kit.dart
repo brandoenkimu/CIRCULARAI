@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/session.dart';
 import '../../core/theme.dart';
@@ -372,3 +373,109 @@ class ChoiceField extends StatelessWidget {
     );
   }
 }
+
+
+/// A list that grows a page at a time. [first] is page 1 (already loaded); when [fetch] is given, "Load more"
+/// asks the server for the next page, otherwise it just reveals more of [first] ([per] at a time).
+class MoreItems extends StatefulWidget {
+  final List<Map<String, dynamic>> first;
+  final bool hasMore;
+  final Future<Map<String, dynamic>> Function(int page)? fetch;
+  final String itemsKey;
+  final int per;
+  final Widget Function(BuildContext context, Map<String, dynamic> item) builder;
+  const MoreItems({
+    super.key,
+    required this.first,
+    required this.builder,
+    this.hasMore = false,
+    this.fetch,
+    this.itemsKey = 'items',
+    this.per = 10,
+  });
+
+  @override
+  State<MoreItems> createState() => _MoreItemsState();
+}
+
+class _MoreItemsState extends State<MoreItems> {
+  late List<Map<String, dynamic>> _all = List.of(widget.first);
+  late bool _more = widget.fetch != null ? widget.hasMore : false;
+  int _page = 1;
+  int _shown = 0;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _shown = widget.fetch != null ? _all.length : widget.per;
+  }
+
+  Future<void> _next() async {
+    if (widget.fetch == null) {
+      setState(() => _shown += widget.per);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final r = await widget.fetch!(_page + 1);
+      _page += 1;
+      _all.addAll(rows(r[widget.itemsKey]));
+      _more = r['has_more'] == true;
+      _shown = _all.length;
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not load more. Check your connection.')));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = widget.fetch != null ? _all : _all.take(_shown).toList();
+    final more = widget.fetch != null ? _more : _shown < _all.length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final it in visible) widget.builder(context, it),
+      if (visible.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 8),
+          child: Text(
+            more ? 'Showing ${visible.length}${widget.fetch == null ? ' of ${_all.length}' : ''}' : 'Showing all ${visible.length}',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: mutedOf(context), fontSize: 12),
+          ),
+        ),
+      if (more)
+        Center(
+          child: OutlinedButton.icon(
+            onPressed: _busy ? null : _next,
+            icon: _busy
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.expand_more),
+            label: Text(_busy ? 'Loading' : 'Load more'),
+          ),
+        ),
+    ]);
+  }
+}
+
+/// App bar button: choose Excel, PDF or CSV; the server makes a branded report and the phone opens the download.
+Widget exportAction(BuildContext context, String key) => PopupMenuButton<String>(
+      icon: const Icon(Icons.download_outlined),
+      tooltip: 'Download report',
+      onSelected: (fmt) async {
+        final s = ses(context);
+        final messenger = ScaffoldMessenger.of(context);
+        try {
+          final r = await s.api.post('staff/export-link/', body: {'key': key, 'fmt': fmt});
+          final ok = await launchUrl(Uri.parse('${r['url']}'), mode: LaunchMode.externalApplication);
+          if (!ok) messenger.showSnackBar(const SnackBar(content: Text('Could not open the download.')));
+        } catch (e) {
+          messenger.showSnackBar(SnackBar(content: Text('Could not prepare the report: $e')));
+        }
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: 'xlsx', child: Text('Excel (.xlsx)')),
+        PopupMenuItem(value: 'pdf', child: Text('PDF (print-ready)')),
+        PopupMenuItem(value: 'csv', child: Text('CSV (plain data)')),
+      ],
+    );

@@ -1,6 +1,7 @@
 """Staff portal (attendance, payslips), HR tools (staff, payroll, hiring) and the public careers pages."""
 
 import csv
+from apps.core.paging import paginate
 from datetime import date
 from decimal import Decimal
 from django.contrib import messages
@@ -402,7 +403,7 @@ def hr_applications(request):
     return render(
         request,
         'staff/hr_applications.html',
-        {'apps': qs[:200], 'statuses': Application.STATUS, 'jobs': JobPosting.objects.all()},
+        {'apps': paginate(request, qs, 25), 'statuses': Application.STATUS, 'jobs': JobPosting.objects.all()},
     )
 
 

@@ -39,4 +39,5 @@
       <div class="p-4 text-secondary small">Nothing yet. Alerts about messages, orders, pickups and platform updates appear here.</div>
     {% endfor %}
   </div>
+  {% include "partials/pager.html" with page=items %}
 {% endblock %}

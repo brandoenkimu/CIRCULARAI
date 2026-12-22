@@ -1,0 +1,11 @@
+{# {% include "partials/pager.html" with page=rules_page %} — page comes from apps.core.paging.paginate #}
+{% if page.paginator.num_pages > 1 %}
+  <nav class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2" aria-label="Pages">
+    <span class="small text-secondary">Showing {{ page.start_index }}–{{ page.end_index }} of {{ page.paginator.count }}</span>
+    <div class="d-flex flex-wrap gap-1">
+      {% if page.has_previous %}<a class="btn btn-sm btn-soft" href="?{% if page.qs %}{{ page.qs }}&amp;{% endif %}{{ page.param }}={{ page.previous_page_number }}">‹ Prev</a>{% else %}<span class="btn btn-sm btn-soft disabled">‹ Prev</span>{% endif %}
+      {% for n in page.window %}{% if n is None %}<span class="btn btn-sm disabled">…</span>{% elif n == page.number %}<span class="btn btn-sm btn-accent">{{ n }}</span>{% else %}<a class="btn btn-sm btn-soft" href="?{% if page.qs %}{{ page.qs }}&amp;{% endif %}{{ page.param }}={{ n }}">{{ n }}</a>{% endif %}{% endfor %}
+      {% if page.has_next %}<a class="btn btn-sm btn-soft" href="?{% if page.qs %}{{ page.qs }}&amp;{% endif %}{{ page.param }}={{ page.next_page_number }}">Next ›</a>{% else %}<span class="btn btn-sm btn-soft disabled">Next ›</span>{% endif %}
+    </div>
+  </nav>
+{% endif %}

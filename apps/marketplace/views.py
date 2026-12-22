@@ -1,4 +1,5 @@
 import json
+from apps.core.paging import paginate
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
@@ -208,7 +209,7 @@ def orders(request):
             else qs if u.role in ('admin', 'support') else qs.filter(listing__pickups__collector=u)
         )
     )
-    return render(request, 'marketplace/orders.html', {'orders': qs.distinct()[:100]})
+    return render(request, 'marketplace/orders.html', {'orders': paginate(request, qs.distinct(), 20)})
 
 
 @login_required

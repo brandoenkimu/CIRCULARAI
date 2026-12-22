@@ -45,9 +45,13 @@
   </div>
   <div class="card">
     <div class="card-body">
-      <h2 class="h6">Download (CSV, opens in Excel)</h2>
+      <h2 class="h6">Download a report</h2>
+      <p class="muted small">Each report downloads as a branded Excel workbook (with charts), a print-ready PDF, or plain CSV.</p>
       <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-accent btn-sm" href="?file=ledger">Full payment ledger</a><a class="btn btn-soft btn-sm" href="?file=earnings">Earnings per user</a><a class="btn btn-soft btn-sm" href="?file=recovered">Recovered material by month</a><a class="btn btn-soft btn-sm" href="?file=orders">Material orders</a>
+        {% include "partials/export_menu.html" with key="ledger" label="Full payment ledger" %}
+        {% include "partials/export_menu.html" with key="earnings" label="Earnings per user" %}
+        {% include "partials/export_menu.html" with key="recovered" label="Recovered material" %}
+        {% include "partials/export_menu.html" with key="orders" label="Material orders" %}
       </div>
     </div>
   </div>

@@ -1,0 +1,11 @@
+{# Usage: {% include "partials/export_menu.html" with key="ledger" %} #}
+<div class="dropdown d-inline-block">
+  <button class="btn btn-soft btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+    <i class="bi bi-download"></i> {{ label|default:"Download" }}
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><a class="dropdown-item" href="/export/{{ key }}/?fmt=xlsx"><i class="bi bi-file-earmark-excel me-2"></i>Excel (.xlsx)</a></li>
+    <li><a class="dropdown-item" href="/export/{{ key }}/?fmt=pdf"><i class="bi bi-file-earmark-pdf me-2"></i>PDF (print-ready)</a></li>
+    <li><a class="dropdown-item" href="/export/{{ key }}/?fmt=csv"><i class="bi bi-filetype-csv me-2"></i>CSV (plain data)</a></li>
+  </ul>
+</div>

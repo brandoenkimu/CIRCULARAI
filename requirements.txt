@@ -20,3 +20,5 @@ onnx
 pytorchcv
 
 # Optional production extras: channels-redis, gunicorn
+openpyxl
+reportlab

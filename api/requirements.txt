@@ -12,3 +12,5 @@ psycopg[binary]
 cryptography
 pywebpush
 segno
+openpyxl
+reportlab

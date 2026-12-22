@@ -1,6 +1,6 @@
 from django.urls import path
 from . import views as v
-from . import pwa, surveys, impact, helpdesk, push
+from . import pwa, surveys, impact, helpdesk, push, export_views
 
 urlpatterns = [
     path('sw.js', pwa.service_worker),
@@ -35,6 +35,8 @@ urlpatterns = [
     path('console/audit/', v.admin_audit, name='admin-audit'),
     path('console/errors/', v.admin_errors, name='admin-errors'),
     path('console/errors/<int:pk>/', v.admin_error_detail, name='admin-error'),
+    path('export/<str:key>/', export_views.export_report, name='export'),
+    path('export/dl/<str:token>/', export_views.export_download, name='export-dl'),
     path('cron/reminders/', v.cron_reminders, name='cron-reminders'),
     path('app/ping/', v.web_app_ping, name='web-app-ping'),
     path('app/qr.svg', v.app_qr, name='app-qr'),

@@ -123,6 +123,7 @@ urlpatterns = [
     path('staff/audit/', s.audit_log),
     path('staff/errors/', s.errors),
     path('staff/adoption/', s.adoption_view),
+    path('staff/export-link/', s.export_link),
     path('staff/health/', s.health),
     path('staff/system/', s.system),
     path('staff/payments/', s.payments),
