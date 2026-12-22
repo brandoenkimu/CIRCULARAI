@@ -5,6 +5,76 @@ import '../../widgets/common.dart';
 import '../../widgets/forecast_chart.dart';
 import 'staff_kit.dart';
 
+// ------------------------------------------------------------------ adoption
+class AdoptionScreen extends StatefulWidget {
+  const AdoptionScreen({super.key});
+
+  @override
+  State<AdoptionScreen> createState() => _AdoptionScreenState();
+}
+
+class _AdoptionScreenState extends State<AdoptionScreen> {
+  int _key = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ses(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Adoption')),
+      body: SafeArea(
+        child: Loader(
+          key: ValueKey(_key),
+          load: () => s.api.get('staff/adoption/'),
+          builder: (context, d, reload) {
+            final funnel = rows(d['funnel']);
+            final remind = (d['to_remind'] as Map?) ?? const {};
+            final toSend = num0(remind['install']).round() + num0(remind['scan']).round();
+            return ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 8, 16, 90), children: [
+              metricGrid([
+                Metric('Members', '${d['members']}'),
+                Metric('This week', '+${d['signups_7d']}'),
+                Metric('Installed the app', '${d['installed']} (${d['installed_pct']}%)', color: Brand.ok),
+                Metric('Active this week', '${d['active_7d']} (${d['active_7d_pct']}%)'),
+                Metric('Scanned once', '${d['scanned']} (${d['scanned_pct']}%)'),
+                Metric('Listed an item', '${d['listed']} (${d['listed_pct']}%)'),
+              ]),
+              const Section('Where members installed'),
+              Panel(
+                child: Text('Android ${d['android']}  ·  iPhone ${d['ios']}  ·  Web app ${d['web_app']}  ·  Not installed ${d['not_installed']}'),
+              ),
+              const Section('From sign-up to first listing'),
+              Panel(child: BarList(items: [for (final f in funnel) {'name': f['label'], 'n': f['n']}], valueKey: 'n', unit: '')),
+              const Section('Sign-ups, last 30 days'),
+              Panel(child: MiniBars(rows(d['daily']).map((e) => num0(e['n'])).toList(), height: 80)),
+              const SizedBox(height: 14),
+              Text(
+                'An install is counted when the member opens the app after signing in. Members who joined 2+ days ago without the app (or a first scan) get one reminder a week, up to three, in the app and as a phone push.',
+                style: TextStyle(color: mutedOf(context), fontSize: 12.5),
+              ),
+              if (s.role == 'admin') ...[
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: toSend == 0
+                      ? null
+                      : () async {
+                          final r = await guard(context, () => s.api.post('staff/adoption/'));
+                          if (r != null && context.mounted) {
+                            final sent = (r['sent'] as Map?) ?? const {};
+                            toast(context, 'Sent: ${sent['install']} install reminders, ${sent['scan']} first-scan reminders.');
+                            setState(() => _key++);
+                          }
+                        },
+                  child: Text('Send reminders now ($toSend)'),
+                ),
+              ],
+            ]);
+          },
+        ),
+      ),
+    );
+  }
+}
+
 // ------------------------------------------------------------------ tickets
 class StaffTicketsScreen extends StatelessWidget {
   const StaffTicketsScreen({super.key});

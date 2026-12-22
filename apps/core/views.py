@@ -30,6 +30,7 @@ from .permissions import role_required
 U = get_user_model()
 
 PAGE_SIZE = 50  # audit log rows per page
+MEMBER_ROLES = ('generator', 'collector', 'buyer', 'manufacturer')
 
 
 def home(request):
@@ -188,11 +189,29 @@ def dash_support(request):
 def notifications(request):
     if request.method == 'POST':
         Notification.objects.filter(user=request.user, read=False).update(read=True)
-        return redirect('notifications')
-    items = list(Notification.objects.filter(user=request.user)[:60])
+        return redirect(request.POST.get('next') or 'notifications')
+    items = list(Notification.objects.filter(user=request.user)[:200])
+    counts = {'all': len(items), 'unread': 0}
     for n in items:
         n.kind = kind_of(n.url)
-    return render(request, 'core/notifications.html', {'items': items})
+        counts[n.kind] = counts.get(n.kind, 0) + 1
+        if not n.read:
+            counts['unread'] += 1
+    f = request.GET.get('f', 'all')
+    if f == 'unread':
+        items = [n for n in items if not n.read]
+    elif f != 'all':
+        items = [n for n in items if n.kind == f]
+    tabs = [('all', 'All'), ('unread', 'Unread')]
+    if request.user.is_staff_member:
+        tabs += [('error', 'Errors'), ('report', 'Reports'), ('signup', 'Sign-ups')]
+    tabs += [('message', 'Messages'), ('order', 'Orders'), ('pickup', 'Pickups'), ('payment', 'Payments')]
+    tabs = [(k, label, counts.get(k, 0)) for k, label in tabs if k in ('all', 'unread') or counts.get(k, 0)]
+    return render(
+        request,
+        'core/notifications.html',
+        {'items': items[:60], 'tabs': tabs, 'f': f, 'unread': counts['unread']},
+    )
 
 
 @login_required
@@ -350,11 +369,24 @@ def admin_users(request):
         qs = qs.filter(Q(email__icontains=q) | Q(name__icontains=q) | Q(phone__icontains=q))
     if request.GET.get('role'):
         qs = qs.filter(role=request.GET['role'])
+    app = request.GET.get('app', '')
+    if app in ('yes', 'no'):
+        from apps.api.models import AppInstall
+
+        has = AppInstall.objects.values('user_id')
+        qs = qs.filter(pk__in=has) if app == 'yes' else qs.exclude(pk__in=has).filter(role__in=MEMBER_ROLES)
+    users = list(qs[:200])
+    from .adoption import install_map
+
+    apps_by_user = install_map(users)
+    for u in users:
+        u.app = apps_by_user.get(u.pk, '')
     return render(
         request,
         'console/users.html',
         {
-            'users': qs[:200],
+            'app': app,
+            'users': users,
             'roles': U._meta.get_field('role').choices,
             'q': q,
             'role': request.GET.get('role', ''),
@@ -511,7 +543,34 @@ def admin_errors(request):
         e.save()
         audit(request, 'error.' + e.status, f'#{e.pk}')
         return redirect('admin-errors')
-    return render(request, 'console/errors.html', {'rows': ErrorEvent.objects.all()[:100]})
+    qs = ErrorEvent.objects.all()
+    show = request.GET.get('show', 'all')
+    if show == 'open':
+        qs = qs.filter(status='open')
+    elif show == 'critical':
+        qs = qs.filter(severity='critical', status='open')
+    return render(
+        request,
+        'console/errors.html',
+        {
+            'rows': qs.order_by('-last_seen', '-created')[:100],
+            'show': show,
+            'n_open': ErrorEvent.objects.filter(status='open').count(),
+            'n_critical': ErrorEvent.objects.filter(severity='critical', status='open').count(),
+        },
+    )
+
+
+@role_required('admin', 'developer')
+def admin_error_detail(request, pk):
+    """One grouped error. Notifications about it open this page."""
+    e = get_object_or_404(ErrorEvent, pk=pk)
+    if request.method == 'POST':
+        e.status = 'resolved' if e.status == 'open' else 'open'
+        e.save()
+        audit(request, 'error.' + e.status, f'#{e.pk}')
+        return redirect('admin-error', pk=e.pk)
+    return render(request, 'console/error_detail.html', {'e': e})
 
 
 @role_required('admin', 'developer', 'maintenance')
@@ -563,6 +622,18 @@ def admin_health(request):
 
 @role_required('admin', 'analyst')
 def admin_analytics(request):
+    from . import adoption
+
+    if request.method == 'POST' and request.POST.get('remind'):
+        if request.user.role != 'admin':
+            return HttpResponse(status=403)
+        sent = adoption.send_reminders()
+        audit(request, 'adoption.reminders', f"install {sent['install']}, scan {sent['scan']}")
+        messages.success(
+            request,
+            f"Reminders sent: {sent['install']} to install the app, {sent['scan']} to scan a first item.",
+        )
+        return redirect('admin-analytics')
     mats = list(
         Listing.objects.values('material__name')
         .annotate(kg=Sum('kg'), n=Count('id'))
@@ -590,6 +661,8 @@ def admin_analytics(request):
             'by_area': analytics.forecast_by('area'),
             'max_m': max([m['kg'] for m in mats] or [1]),
             'max_a': max([a['kg'] for a in areas] or [1]),
+            'adoption': adoption.stats(),
+            'to_remind': adoption.send_reminders(dry_run=True),
         },
     )
 
@@ -648,3 +721,47 @@ def admin_mining(request):
             'k': k,
         },
     )
+
+def cron_reminders(request):
+    """Called once a day by Vercel Cron (it sends 'Authorization: Bearer <CRON_SECRET>'). Sends the adoption reminders."""
+    from django.conf import settings
+    from . import adoption
+
+    secret = getattr(settings, 'CRON_SECRET', '')
+    import hmac
+
+    if not secret or not hmac.compare_digest(request.headers.get('Authorization', ''), f'Bearer {secret}'):
+        return HttpResponse(status=403)
+    return JsonResponse(adoption.send_reminders())
+
+
+@login_required
+@require_POST
+def web_app_ping(request):
+    """The website, opened from the home-screen icon, tells us this member has installed it."""
+    from apps.api.models import AppInstall
+
+    if request.user.role in MEMBER_ROLES:
+        AppInstall.objects.update_or_create(
+            user=request.user, platform='web', defaults={'app_version': 'web'}
+        )
+    return JsonResponse({'ok': True})
+
+
+def app_qr(request):
+    """QR code (SVG) of the Android download link, shown on the landing page."""
+    import io
+    from django.conf import settings
+
+    url = settings.APP_DOWNLOAD_URL
+    if not url:
+        return HttpResponse(status=404)
+    try:
+        import segno
+    except ImportError:
+        return HttpResponse(status=404)
+    buf = io.BytesIO()
+    segno.make(url, error='m').save(buf, kind='svg', scale=6, border=1, dark='#0b1b33', light='#ffffff')
+    r = HttpResponse(buf.getvalue(), content_type='image/svg+xml')
+    r['Cache-Control'] = 'public, max-age=86400'
+    return r

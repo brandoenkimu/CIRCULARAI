@@ -47,3 +47,37 @@ class DeviceToken(models.Model):
     token = models.CharField(max_length=300, unique=True)
     platform = models.CharField(max_length=10, blank=True)
     created = models.DateTimeField(auto_now_add=True)
+
+
+class AppInstall(models.Model):
+    """Proof that a member has the app: one row per member and kind of install, updated every time the app opens.
+    platform is android / ios (the Flutter app) or web (the website installed on the home screen)."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='app_installs'
+    )
+    platform = models.CharField(max_length=10)
+    app_version = models.CharField(max_length=20, blank=True)
+    first_seen = models.DateTimeField(auto_now_add=True)
+    last_seen = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [('user', 'platform')]
+        ordering = ['-last_seen']
+
+
+class AppRelease(models.Model):
+    """Newest app version per platform. Edit it in Django admin to make the app offer an update.
+    Members on a version older than min_version must update; older than version are asked."""
+
+    platform = models.CharField(max_length=10, default='android', unique=True)
+    version = models.CharField(max_length=20, help_text='Newest version, for example 1.2.0')
+    min_version = models.CharField(
+        max_length=20, blank=True, help_text='Oldest version still allowed. Leave empty for none.'
+    )
+    url = models.URLField(blank=True, help_text='Where to download it. Empty uses APP_DOWNLOAD_URL.')
+    notes = models.CharField(max_length=200, blank=True)
+    updated = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f'{self.platform} {self.version}'

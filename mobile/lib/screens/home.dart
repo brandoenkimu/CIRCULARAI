@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/config.dart';
 import '../core/session.dart';
+import '../widgets/update_prompt.dart';
 import 'chat.dart';
 import 'dashboard.dart';
 import 'market.dart';
@@ -38,7 +39,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _refresh();
+      offerUpdate(context);
+    });
     _timer = Timer.periodic(Config.unreadPoll, (_) => _refresh());
   }
 

@@ -48,7 +48,7 @@ TOOLS = {
     'support': ['tickets', 'disputes', 'social', 'community', 'chat'],
     'developer': ['errors', 'health', 'social', 'community', 'chat'],
     'maintenance': ['health', 'social', 'community', 'chat'],
-    'analyst': ['analytics', 'warehouse', 'mining', 'model_eval', 'surveys', 'social', 'community', 'chat'],
+    'analyst': ['analytics', 'adoption', 'warehouse', 'mining', 'model_eval', 'surveys', 'social', 'community', 'chat'],
     'hr': ['hr_people', 'hr_attendance', 'hr_payroll', 'hr_jobs', 'hr_applications', 'social', 'community', 'chat'],
     'admin': [
         'overview',
@@ -67,6 +67,7 @@ TOOLS = {
         'models',
         'model_eval',
         'analytics',
+        'adoption',
         'warehouse',
         'mining',
         'surveys',
@@ -717,8 +718,9 @@ def overview(request):
     )
 
 
-def _user_row(u):
+def _user_row(u, apps=None):
     return {
+        'app': (apps or {}).get(u.pk, ''),
         'id': u.pk,
         'name': u.name,
         'email': u.email,
@@ -740,9 +742,13 @@ def users(request):
         qs = qs.filter(Q(email__icontains=q) | Q(name__icontains=q) | Q(phone__icontains=q))
     if request.GET.get('role'):
         qs = qs.filter(role=request.GET['role'])
+    from apps.core.adoption import install_map
+
+    rows = list(qs[:200])
+    apps = install_map(rows)
     return JsonResponse(
         {
-            'items': [_user_row(u) for u in qs[:200]],
+            'items': [_user_row(u, apps) for u in rows],
             'roles': [r for r, _ in U._meta.get_field('role').choices],
         }
     )
@@ -859,30 +865,54 @@ def audit_log(request):
     )
 
 
+def _error_row(e):
+    return {
+        'id': e.pk,
+        'time': e.created.isoformat(),
+        'last_seen': (e.last_seen or e.created).isoformat(),
+        'path': e.path,
+        'kind': e.kind,
+        'message': e.message[:300],
+        'trace': e.trace[-1500:],
+        'status': e.status,
+        'count': e.count,
+        'severity': e.severity,
+        'user': e.user,
+    }
+
+
 @endpoint('GET', 'POST', staff=True, roles=('admin', 'developer'))
 def errors(request):
+    """The error log. ?id=N returns just that error (a notification about it opens it)."""
     if request.method == 'POST':
         e = get_object_or_404(ErrorEvent, pk=data(request).get('id'))
         e.status = 'resolved' if e.status == 'open' else 'open'
         e.save()
         audit(request, 'error.' + e.status, f'#{e.pk} (app)')
-    return JsonResponse(
-        {
-            'items': [
-                {
-                    'id': e.pk,
-                    'time': e.created.isoformat(),
-                    'path': e.path,
-                    'kind': e.kind,
-                    'message': e.message[:300],
-                    'trace': e.trace[-1500:],
-                    'status': e.status,
-                    'count': e.count,
-                }
-                for e in ErrorEvent.objects.all()[:100]
-            ]
-        }
-    )
+    one = request.GET.get('id', '')
+    qs = ErrorEvent.objects.all()
+    if one.isdigit():
+        qs = qs.filter(pk=int(one))
+    return JsonResponse({'items': [_error_row(e) for e in qs.order_by('-last_seen', '-created')[:100]]})
+
+
+@endpoint('GET', 'POST', staff=True, roles=('admin', 'analyst'))
+def adoption_view(request):
+    """Sign-ups, installs, weekly activity and first scans. POST (admin only) sends the reminders now."""
+    from apps.core import adoption
+
+    sent = None
+    if request.method == 'POST':
+        if request.user.role != 'admin':
+            return err('Only an admin can send reminders.', 403)
+        sent = adoption.send_reminders()
+        audit(request, 'adoption.reminders', f"install {sent['install']}, scan {sent['scan']} (app)")
+    out = adoption.stats()
+    out['funnel'] = [{'label': a, 'n': b} for a, b in out['funnel']]
+    out['to_remind'] = adoption.send_reminders(dry_run=True)
+    if sent is not None:
+        out['sent'] = sent
+    return JsonResponse(out)
 
 
 @endpoint('GET', staff=True, roles=('admin', 'developer', 'maintenance'))

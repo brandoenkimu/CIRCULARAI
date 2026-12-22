@@ -8,9 +8,18 @@
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
-  if (standalone) return;
+  if (standalone) {
+    /* Opened from the home-screen icon: tell the server this member has the app (signed-in members only). */
+    try {
+      var m = document.cookie.match(/csrftoken=([^;]+)/);
+      if (m && document.body && document.body.dataset.auth !== '0') {
+        fetch('/app/ping/', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': m[1] } }).catch(function () {});
+      }
+    } catch (e) {}
+    return;
+  }
   var t = parseInt(get(KEY) || '0', 10);
-  if (t && Date.now() - t < 30 * 864e5) return;
+  var snoozed = !!(t && Date.now() - t < 30 * 864e5);
   var ua = navigator.userAgent;
   var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var iosChrome = ios && /CriOS/.test(ua);
@@ -56,10 +65,14 @@
       'font:500 15px/1.45 Inter,system-ui,sans-serif;box-shadow:0 -8px 30px rgba(0,0,0,.5)');
     card.appendChild(el('div', 'font:700 18px/1.3 Inter,system-ui,sans-serif;margin-bottom:12px', 'Add CircularAI to your Home Screen'));
     var where = ipad ? 'at the top of the screen' : (iosChrome ? 'in the Chrome toolbar' : 'at the bottom of Safari');
-    var steps = [
+    var steps = ios ? [
       'Tap the Share button (a square with an arrow pointing up) ' + where + '. Tap “Share” below if you cannot find it.',
       'Scroll down the menu and tap “Add to Home Screen”. If you do not see it, tap “View More” first.',
       'Tap “Add” at the top right. CircularAI now opens like an app.'
+    ] : [
+      'Open your browser menu (the three dots at the top right).',
+      'Tap “Install app” or “Add to Home screen”.',
+      'Tap “Install”. CircularAI now opens like an app.'
     ];
     steps.forEach(function (s, i) {
       var row = el('div', 'display:flex;gap:12px;align-items:flex-start;margin:10px 0');
@@ -67,12 +80,12 @@
       row.appendChild(el('span', 'flex:1', s));
       card.appendChild(row);
     });
-    if (iosOther) {
+    if (ios && iosOther) {
       card.appendChild(el('div', 'margin:8px 0;padding:8px 10px;border-radius:10px;background:rgba(245,184,61,.15);color:#f5b83d;font-size:13px',
         'This browser may not offer “Add to Home Screen”. If it is missing, open this page in Safari and try again.'));
     }
     var row2 = el('div', 'display:flex;gap:10px;margin-top:14px');
-    if (navigator.share) {
+    if (ios && navigator.share) {
       row2.appendChild(btn('Share', 'flex:1;border-radius:12px;padding:12px;background:#0e9f8e;color:#fff', function () { openShare(); }));
     }
     row2.appendChild(btn('Got it', 'flex:1;border-radius:12px;padding:12px;background:rgba(255,255,255,.12);color:#fff', function () { dismiss(); }));
@@ -102,7 +115,24 @@
     document.body.appendChild(d);
   }
 
+  /* The landing-page button: use the browser's own prompt when there is one, otherwise show the steps. */
+  function openInstall() {
+    if (deferred) {
+      var p = deferred; deferred = null;
+      p.prompt();
+      return;
+    }
+    sheet();
+  }
+  window.caInstall = { open: openInstall };
+  function wire() {
+    var b = document.getElementById('caInstallBtn');
+    if (b) b.addEventListener('click', openInstall);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
+
   function show() {
+    if (snoozed) return;
     if (ios) {
       bar('Install CircularAI on your iPhone.', { label: 'How', run: sheet });
     }
@@ -113,7 +143,9 @@
   }
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault(); deferred = e;
+    if (snoozed) return;
     setTimeout(function () {
+      if (!deferred) return;
       bar('Install CircularAI on your device for quick access.', {
         label: 'Install',
         run: function () {

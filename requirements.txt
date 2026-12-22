@@ -11,6 +11,7 @@ requests
 psycopg[binary]
 cryptography
 pywebpush
+segno
 
 # Model training (admin "Train new model" page, manage.py train_waste_model)
 torch

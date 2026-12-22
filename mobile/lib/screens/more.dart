@@ -217,6 +217,20 @@ class NotificationsScreen extends StatefulWidget {
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
   int _key = 0;
+  String _filter = 'all'; // all, unread, or a kind such as error / report / signup
+
+  static const _labels = {
+    'error': 'Errors',
+    'report': 'Reports',
+    'signup': 'Sign-ups',
+    'message': 'Messages',
+    'order': 'Orders',
+    'pickup': 'Pickups',
+    'payment': 'Payments',
+    'social': 'Social',
+    'ticket': 'Tickets',
+    'dispute': 'Disputes',
+  };
 
   String _day(String? iso) {
     final d = DateTime.tryParse(iso ?? '')?.toLocal();
@@ -297,14 +311,45 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           every: const Duration(seconds: 20),
           load: () => s.api.get('notifications/'),
           builder: (context, d, reload) {
-            final items = ((d['items'] as List<dynamic>?) ?? <dynamic>[]).cast<Map<String, dynamic>>();
-            if (items.isEmpty) {
+            final all = ((d['items'] as List<dynamic>?) ?? <dynamic>[]).cast<Map<String, dynamic>>();
+            if (all.isEmpty) {
               return ListView(physics: const AlwaysScrollableScrollPhysics(), children: const [
                 SizedBox(height: 80),
                 EmptyState(icon: Icons.notifications_none, title: 'Nothing new', text: 'Messages, orders, pickups and platform updates show up here.'),
               ]);
             }
-            final rows = <Widget>[];
+            String kindFor(Map<String, dynamic> n) => (n['kind'] as String?) ?? kindOf((n['url'] as String?) ?? '');
+            final counts = <String, int>{};
+            var unread = 0;
+            for (final n in all) {
+              counts[kindFor(n)] = (counts[kindFor(n)] ?? 0) + 1;
+              if (n['read'] != true) unread++;
+            }
+            final filter = (_filter == 'all' || _filter == 'unread' || counts.containsKey(_filter)) ? _filter : 'all';
+            final items = all.where((n) => filter == 'all' || (filter == 'unread' ? n['read'] != true : kindFor(n) == filter)).toList();
+            final chips = <MapEntry<String, String>>[
+              const MapEntry('all', 'All'),
+              MapEntry('unread', 'Unread $unread'),
+              for (final e in _labels.entries)
+                if ((counts[e.key] ?? 0) > 0) MapEntry(e.key, '${e.value} ${counts[e.key]}'),
+            ];
+            final rows = <Widget>[
+              SizedBox(
+                height: 52,
+                child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 10, 16, 6), children: [
+                  for (final c in chips)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(label: Text(c.value), selected: filter == c.key, onSelected: (_) => setState(() => _filter = c.key)),
+                    ),
+                ]),
+              ),
+              if (items.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 60),
+                  child: EmptyState(icon: Icons.filter_list_off, title: 'Nothing in this filter'),
+                ),
+            ];
             String last = '';
             for (final n in items) {
               final day = _day(n['created'] as String?);

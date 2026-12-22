@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../widgets/appearance.dart';
 import '../../widgets/common.dart';
 import '../../widgets/profile_header.dart';
+import '../../widgets/update_prompt.dart';
 import '../chat.dart';
 import '../more.dart';
 import '../social.dart';
@@ -44,6 +45,7 @@ final Map<String, _Tool> _tools = {
   'hr_applications': _Tool('Applications', 'Review and hire', Icons.inbox_outlined, 'HR', () => const HrApplicationsScreen()),
   'tickets': _Tool('Tickets', 'Help requests', Icons.support_agent, 'Support', () => const StaffTicketsScreen()),
   'disputes': _Tool('Disputes', 'Resolve reports', Icons.balance, 'Support', () => const StaffDisputesScreen()),
+  'adoption': _Tool('Adoption', 'Installs, active users, first scans', Icons.rocket_launch_outlined, 'Data', () => const AdoptionScreen()),
   'analytics': _Tool('Analytics', 'Material, areas, trends', Icons.insights_outlined, 'Data', () => const AnalyticsScreen()),
   'warehouse': _Tool('Warehouse', 'Pivot tables', Icons.table_chart_outlined, 'Data', () => const WarehouseScreen()),
   'mining': _Tool('Data mining', 'Clusters, rules, anomalies', Icons.hub_outlined, 'Data', () => const MiningScreen()),
@@ -73,7 +75,10 @@ class _StaffShellState extends State<StaffShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _refresh();
+      offerUpdate(context);
+    });
     _timer = Timer.periodic(Config.unreadPoll, (_) => _refresh());
   }
 

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
@@ -29,6 +30,26 @@ class Session extends ChangeNotifier {
   /// Unread counts shown on the bottom bar badges.
   int unreadMessages = 0;
   int unreadNotifications = 0;
+
+  /// Answer of the last app/ping call: whether a newer version exists ({update, required, latest, url, notes}).
+  Future<Map<String, dynamic>?>? appInfo;
+  bool updateAsked = false;
+
+  /// Tell the server this member has the app (platform + version) and ask whether an update is available.
+  /// Never throws: a failed ping must not get in the way of using the app.
+  void pingApp() {
+    if (token == null) return;
+    appInfo = () async {
+      try {
+        return await api.post('app/ping/', body: {
+          'platform': Platform.isIOS ? 'ios' : 'android',
+          'version': Config.appVersion,
+        });
+      } catch (_) {
+        return null;
+      }
+    }();
+  }
 
   bool get signedIn => token != null && user != null;
   String get role => (user?['role'] as String?) ?? '';
@@ -77,6 +98,7 @@ class Session extends ChangeNotifier {
     ready = true;
     notifyListeners();
     PushService.register(this);
+    if (user != null) pingApp();
   }
 
   Future<void> setBase(String url) async {
@@ -107,6 +129,8 @@ class Session extends ChangeNotifier {
     await _store.write(key: 'token', value: token);
     notifyListeners();
     PushService.register(this);
+    updateAsked = false;
+    pingApp();
   }
 
   Future<void> login(String ident, String password) async {

@@ -73,6 +73,9 @@ KINDS = [
     ('/payments/', 'payment'),
     ('/tickets/', 'ticket'),
     ('/console/disputes/', 'dispute'),
+    ('/console/errors/', 'error'),
+    ('/django-admin/social/report/', 'report'),
+    ('/console/users/', 'signup'),
     ('/hr/', 'staff'),
     ('/staff/', 'staff'),
     ('/console/', 'admin'),
@@ -121,12 +124,31 @@ def _deliver(user, title, body, url, sms=True):
         pass
 
 
-def notify(user, title, body='', url=''):
-    """Store a notification and send it on every channel the user has (tab, SMS, push, WhatsApp, phone)."""
+def notify(user, title, body='', url='', sms=True):
+    """Store a notification and send it on every channel the user has (tab, SMS, push, WhatsApp, phone).
+    sms=False skips the paid SMS copy (used for routine alerts)."""
     from .models import Notification
 
     n = Notification.objects.create(user=user, title=title, body=body, url=url)
-    _deliver(user, title, body, url)
+    _deliver(user, title, body, url, sms=sms)
+    return n
+
+
+def notify_admins(title, body='', url='', roles=('admin',), once=None):
+    """In-app (and phone push) alert for every active admin, never SMS. once='key' sends it at most once a minute per key,
+    so a burst of sign-ups or reports cannot flood the inbox."""
+    from django.contrib.auth import get_user_model
+    from django.core.cache import cache
+
+    if once and not cache.add(f'na-{once}', 1, 60):
+        return 0
+    n = 0
+    for u in get_user_model().objects.filter(role__in=roles, is_active=True):
+        try:
+            notify(u, title, body, url, sms=False)
+            n += 1
+        except Exception:
+            pass
     return n
 
 

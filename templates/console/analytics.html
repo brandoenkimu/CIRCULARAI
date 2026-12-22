@@ -4,6 +4,20 @@
 {% block content %}
   <div class="eyebrow">Predictive Waste Analytics</div>
   <h1 class="h2 mb-3">Analytics</h1>
+  <div class="card mb-3" id="adoption"><div class="card-body">
+    <div class="d-flex justify-content-between align-items-baseline flex-wrap gap-2 mb-3">
+      <div><div class="cap">Adoption</div><div class="small text-secondary">How many members signed up, installed the app and actually use it.</div></div>
+      {% if user.role == 'admin' %}<form method="post">{% csrf_token %}<button class="btn btn-sm btn-soft" name="remind" value="1" {% if not to_remind.install and not to_remind.scan %}disabled{% endif %}>Send reminders now ({{ to_remind.install }} install, {{ to_remind.scan }} scan)</button></form>{% endif %}
+    </div>
+    <div class="row g-3 text-center mb-3">
+      <div class="col-6 col-md-3"><div class="fs-2 fw-bold">{{ adoption.members }}</div><div class="small text-secondary">Members</div><div class="xs text-secondary">+{{ adoption.signups_7d }} this week, +{{ adoption.signups_30d }} this month</div></div>
+      <div class="col-6 col-md-3"><div class="fs-2 fw-bold">{{ adoption.installed }} <span class="fs-6 text-secondary">{{ adoption.installed_pct }}%</span></div><div class="small text-secondary">Installed the app</div><div class="xs text-secondary">Android {{ adoption.android }} · iPhone {{ adoption.ios }} · Web app {{ adoption.web_app }}</div></div>
+      <div class="col-6 col-md-3"><div class="fs-2 fw-bold">{{ adoption.active_7d }} <span class="fs-6 text-secondary">{{ adoption.active_7d_pct }}%</span></div><div class="small text-secondary">Active this week</div></div>
+      <div class="col-6 col-md-3"><div class="fs-2 fw-bold">{{ adoption.scanned }} <span class="fs-6 text-secondary">{{ adoption.scanned_pct }}%</span></div><div class="small text-secondary">Scanned at least once</div></div>
+    </div>
+    {% for label, n in adoption.funnel %}<div class="d-flex align-items-center gap-2 small mb-1"><span style="width:150px">{{ label }}</span><div class="progress flex-grow-1" style="height:8px"><div class="progress-bar" data-w="{{ n|bar:adoption.members }}"></div></div><span>{{ n }}</span></div>{% endfor %}
+    <p class="xs text-secondary mt-3 mb-0">An install is counted the first time the member opens the app after signing in, so older installs appear as members update. <a href="{% url 'admin-users' %}?app=no">See members without the app</a>. Members signed up for 2+ days without the app (or a first scan) get one reminder a week, up to three.</p>
+  </div></div>
   <div class="row g-3"><div class="col-lg-6"><div class="card h-100"><div class="card-body"><div class="cap mb-2">Listed kg by material</div>{% for m in mats %}<div class="d-flex align-items-center gap-2 small mb-1"><span style="width:130px">{{ m.material__name }}</span><div class="progress flex-grow-1" style="height:8px"><div class="progress-bar" data-w="{{ m.kg|bar:max_m }}"></div></div><span>{{ m.kg|floatformat:0 }}</span></div>{% empty %}<div class="small text-secondary">No data.</div>{% endfor %}</div></div></div>
     <div class="col-lg-6"><div class="card h-100"><div class="card-body"><div class="cap mb-2">Listed kg by area</div>{% for a in areas %}<div class="d-flex align-items-center gap-2 small mb-1"><span style="width:130px">{{ a.area }}</span><div class="progress flex-grow-1" style="height:8px"><div class="progress-bar" data-w="{{ a.kg|bar:max_a }}"></div></div><span>{{ a.kg|floatformat:0 }}</span></div>{% endfor %}</div></div></div>
     <div class="col-12">

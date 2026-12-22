@@ -12,6 +12,10 @@ class Config {
     defaultValue: 'http://10.0.2.2:8000',
   );
 
+  /// This build's version. Keep it equal to `version:` in pubspec.yaml (the part before the +).
+  /// The server compares it with the newest version to offer an update, and shows it on the member list.
+  static const String appVersion = '1.0.0';
+
   /// How often open chats and payments ask the server for news.
   static const Duration chatPoll = Duration(seconds: 3);
   static const Duration payPoll = Duration(seconds: 3);

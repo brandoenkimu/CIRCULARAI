@@ -132,6 +132,10 @@ FCM_SERVICE_ACCOUNT = env('FCM_SERVICE_ACCOUNT', '')
 APP_DOWNLOAD_URL = env('APP_DOWNLOAD_URL', '')
 APP_VERSION = env('APP_VERSION', '')
 APP_SIZE_MB = env('APP_SIZE_MB', '')
+# Vercel Cron calls /cron/reminders/ with 'Authorization: Bearer <CRON_SECRET>'. Set CRON_SECRET to a long random string.
+CRON_SECRET = env('CRON_SECRET', '')
+# Newest Android build number the app should offer, and the oldest allowed (the AppRelease table in Django admin overrides these).
+APP_MIN_VERSION = env('APP_MIN_VERSION', '')
 
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']

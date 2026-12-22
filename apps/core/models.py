@@ -36,6 +36,21 @@ class ErrorEvent(models.Model):
     user = models.CharField(max_length=120, blank=True)
     status = models.CharField(max_length=10, default='open')  # open / resolved
     count = models.PositiveIntegerField(default=1)
+    severity = models.CharField(max_length=10, default='error', db_index=True)  # critical / error
+    last_seen = models.DateTimeField(null=True, blank=True)  # latest repeat of this same failure
+
+    class Meta:
+        ordering = ['-created']
+
+
+class AdoptionReminder(models.Model):
+    """One nudge sent to a member (install the app, make a first scan). Used to cap how often anyone is nudged."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='adoption_reminders'
+    )
+    kind = models.CharField(max_length=12)  # install / scan
+    created = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
         ordering = ['-created']

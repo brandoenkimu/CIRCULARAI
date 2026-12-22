@@ -41,6 +41,45 @@ def device(request):
     return JsonResponse({'ok': True})
 
 
+def _vt(v):
+    """'1.2.3' -> (1, 2, 3); anything unreadable -> (0,)."""
+    try:
+        return tuple(int(x) for x in str(v).strip().split('+')[0].split('.')[:3])
+    except ValueError:
+        return (0,)
+
+
+@endpoint('POST', rate=('appping', 120, 3600), staff='any')
+def app_ping(request):
+    """The app calls this when it opens. It records that this member has the app (platform + version) and answers
+    whether a newer version exists: {update: bool, required: bool, latest, url, notes}."""
+    from django.conf import settings
+    from .models import AppInstall, AppRelease
+
+    d = data(request)
+    platform = str(d.get('platform', '')).lower()[:10]
+    platform = platform if platform in ('android', 'ios') else 'android'
+    version = str(d.get('version', '')).strip()[:20]
+    if request.user.role in MEMBERS and version:
+        AppInstall.objects.update_or_create(
+            user=request.user, platform=platform, defaults={'app_version': version}
+        )
+    rel = AppRelease.objects.filter(platform=platform).first()
+    latest = (rel.version if rel else settings.APP_VERSION) or ''
+    floor = (rel.min_version if rel else settings.APP_MIN_VERSION) or ''
+    url = (rel.url if rel and rel.url else settings.APP_DOWNLOAD_URL) or ''
+    mine = _vt(version)
+    return JsonResponse(
+        {
+            'update': bool(latest and url and version and mine < _vt(latest)),
+            'required': bool(floor and url and version and mine < _vt(floor)),
+            'latest': latest,
+            'url': url,
+            'notes': rel.notes if rel else '',
+        }
+    )
+
+
 # ----------------------------------------------------------------- reviews, disputes
 def _parties(user, kind, ref):
     """The other person in a finished job the user took part in (same rules as the website)."""

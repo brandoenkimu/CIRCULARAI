@@ -6,6 +6,7 @@ import '../screens/more.dart';
 import '../screens/orders.dart';
 import '../screens/pickups.dart';
 import '../screens/social.dart';
+import '../screens/staff/staff_admin.dart';
 import '../screens/staff/staff_hr.dart';
 import '../screens/staff/staff_ops.dart';
 
@@ -22,6 +23,9 @@ String kindOf(String url) {
     '/payments/': 'payment',
     '/tickets/': 'ticket',
     '/console/disputes/': 'dispute',
+    '/console/errors/': 'error',
+    '/django-admin/social/report/': 'report',
+    '/console/users/': 'signup',
     '/social/': 'social',
     '/hr/': 'staff',
     '/staff/': 'staff',
@@ -40,6 +44,9 @@ IconData kindIcon(String kind) => switch (kind) {
       'payment' => Icons.account_balance_wallet_rounded,
       'ticket' => Icons.support_agent_rounded,
       'dispute' => Icons.balance_rounded,
+      'error' => Icons.bug_report_rounded,
+      'report' => Icons.flag_rounded,
+      'signup' => Icons.person_add_alt_1_rounded,
       'social' => Icons.groups_rounded,
       'staff' || 'admin' => Icons.admin_panel_settings_rounded,
       _ => Icons.campaign_rounded,
@@ -50,7 +57,9 @@ Color kindColor(String kind) => switch (kind) {
       'order' => const Color(0xFF2FA4E7),
       'pickup' => const Color(0xFF17C3B2),
       'payment' => const Color(0xFFF5B300),
-      'ticket' || 'dispute' => const Color(0xFFFF6B6B),
+      'ticket' || 'dispute' || 'error' => const Color(0xFFFF6B6B),
+      'report' => const Color(0xFFF5B300),
+      'signup' => const Color(0xFF17C3B2),
       'social' => const Color(0xFFE05CA8),
       'staff' || 'admin' => const Color(0xFF8B7CF6),
       _ => const Color(0xFFF5B300),
@@ -63,6 +72,9 @@ String kindAction(String kind) => switch (kind) {
       'payment' => 'Open wallet',
       'ticket' => 'Open support',
       'dispute' => 'Open disputes',
+      'error' => 'View the error',
+      'report' => 'Review reports',
+      'signup' => 'View members',
       'social' => 'View on Social',
       _ => 'Open',
     };
@@ -82,6 +94,7 @@ bool openLink(BuildContext context, {required String url, String title = ''}) {
   final slip = idOf(RegExp(r'^/staff/payslips/(\d+)/'));
   final post = idOf(RegExp(r'^/social/post/(\d+)/'));
   final person = idOf(RegExp(r'^/social/u/(\d+)/'));
+  final failure = idOf(RegExp(r'^/console/errors/(\d+)/'));
   if (chat != null) {
     page = ChatRoomScreen(id: chat, name: title.isEmpty ? 'Chat' : title);
   } else if (order != null) {
@@ -94,6 +107,14 @@ bool openLink(BuildContext context, {required String url, String title = ''}) {
     page = PostScreen(id: post); // the post with its comments
   } else if (person != null) {
     page = SocialProfileScreen(uid: person);
+  } else if (failure != null) {
+    page = ErrorDetailScreen(id: failure); // the exact error the alert is about
+  } else if (url.startsWith('/console/errors/')) {
+    page = const ErrorsScreen();
+  } else if (url.startsWith('/django-admin/social/report/')) {
+    page = const CommunityScreen();
+  } else if (url.startsWith('/console/users/')) {
+    page = const AdminUsersScreen();
   } else if (url.startsWith('/product-orders/')) {
     page = const ProductOrdersScreen();
   } else if (url.startsWith('/orders/')) {

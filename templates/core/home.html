@@ -147,7 +147,7 @@
         <div class="cap">Mobile app</div>
         <h3>Same account, in your pocket</h3>
         <p>Scan waste, track pickups and chat from your phone.</p>
-        {% if APP_DOWNLOAD_URL %}<a class="btn btn-accent btn-sm mt-2" href="#get-app">Get the Android app</a>{% endif %}
+        <a class="btn btn-accent btn-sm mt-2" href="#get-app">{% if APP_DOWNLOAD_URL %}Get the Android app{% else %}Install the app{% endif %}</a>
         <div class="phone-pair app-shots">
           <img class="app-shot s1" src="{% static 'img/app-home.png' %}" alt="CircularAI app home screen" loading="lazy">
           <img class="app-shot s2" src="{% static 'img/app-scan.png' %}" alt="CircularAI app AI scan screen" loading="lazy">
@@ -207,10 +207,59 @@
       </div>
     </div>
   </section>
-  {% if APP_DOWNLOAD_URL %}<section class="container-xl sec" id="get-app" data-rv><div class="card" style="background:linear-gradient(135deg,color-mix(in srgb,var(--a1) 14%,var(--panel)),color-mix(in srgb,var(--a2) 14%,var(--panel)))"><div class="card-body p-4 p-md-5"><div class="row g-4 align-items-center"><div class="col-md-7"><div class="eyebrow">Mobile app</div><h2 class="display-6 mb-2">Take CircularAI in your pocket</h2><p class="text-secondary mb-3">Scan waste with your phone camera, chat, track pickups and get alerts that open the right page. Same account as the website.</p><div class="d-flex flex-wrap gap-2 align-items-center"><a class="btn btn-accent btn-lg" href="{{ APP_DOWNLOAD_URL }}" rel="noopener" download>Download for Android</a>{% if APP_VERSION %}<span class="small text-secondary">Version {{ APP_VERSION }}{% if APP_SIZE_MB %} · {{ APP_SIZE_MB }} MB{% endif %}</span>{% endif %}</div><p class="xs text-secondary mt-3 mb-0">On iPhone, open this site in Safari, tap Share, then Add to Home Screen.</p></div><div class="col-md-5"><div class="card h-100"><div class="card-body"><div class="fw-semibold mb-2">How to install</div><ol class="small text-secondary ps-3 mb-0"><li class="mb-1">Tap the download button and open the file.</li><li class="mb-1">If asked, allow installs from your browser: <i>Settings, Install unknown apps</i>.</li><li class="mb-1">If Play Protect warns about an unrecognised app, choose <i>Install anyway</i>. The app is not on Google Play yet.</li><li>Open CircularAI and sign in.</li></ol></div></div></div></div></div></div></section>
-{% endif %}
-  <section class="container-xl pb-5" data-rv><div class="card text-center"
-                                                  style="background:linear-gradient(135deg,color-mix(in srgb,var(--a1) 20%,var(--panel)),color-mix(in srgb,var(--a2) 20%,var(--panel)))"><div class="card-body py-5"><h2 class="display-6">Start closing the loop</h2><p class="text-secondary my-3">Create a free account and scan your first item in a minute.</p><div class="d-flex justify-content-center flex-wrap gap-2"><a class="btn btn-accent btn-lg" href="{% url 'signup' %}">Create account</a><a class="btn btn-soft btn-lg" href="{% url 'login' %}">Sign in</a></div></div></div></section>
+  <section class="container-xl sec" id="get-app" data-rv>
+    <div class="card" style="background:linear-gradient(135deg,color-mix(in srgb,var(--a1) 14%,var(--panel)),color-mix(in srgb,var(--a2) 14%,var(--panel)))">
+      <div class="card-body p-4 p-md-5">
+        <div class="row g-4 align-items-center">
+          <div class="col-md-7">
+            <div class="eyebrow">Mobile app</div>
+            <h2 class="display-6 mb-2">Take CircularAI in your pocket</h2>
+            <p class="text-secondary mb-3">Scan waste with your phone camera, chat, track pickups and get alerts that open the right page. Same account as the website.</p>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              {% if APP_DOWNLOAD_URL %}<a class="btn btn-accent btn-lg" href="{{ APP_DOWNLOAD_URL }}" rel="noopener" download>Download for Android</a>{% endif %}
+              <button type="button" class="btn {% if APP_DOWNLOAD_URL %}btn-soft{% else %}btn-accent{% endif %} btn-lg" id="caInstallBtn">Add to Home Screen</button>
+              {% if APP_VERSION and APP_DOWNLOAD_URL %}<span class="small text-secondary">Version {{ APP_VERSION }}{% if APP_SIZE_MB %} · {{ APP_SIZE_MB }} MB{% endif %}</span>{% endif %}
+            </div>
+            <p class="xs text-secondary mt-3 mb-0">iPhone: open this site in Safari, tap Share, then Add to Home Screen. The button above shows the steps.</p>
+            {% if APP_DOWNLOAD_URL %}
+              <div class="d-flex align-items-center gap-3 mt-4">
+                <img src="{% url 'app-qr' %}" alt="QR code to download the Android app" width="132" height="132" style="border-radius:12px;background:#fff;padding:6px" loading="lazy">
+                <div class="small text-secondary">Scan with your phone camera to download the Android app straight to your phone.</div>
+              </div>
+            {% endif %}
+          </div>
+          <div class="col-md-5">
+            <div class="card h-100"><div class="card-body">
+              <div class="fw-semibold mb-2">How to install</div>
+              <ol class="small text-secondary ps-3 mb-0">
+                {% if APP_DOWNLOAD_URL %}<li class="mb-1">Android: tap the download button and open the file.</li>
+                <li class="mb-1">If asked, allow installs from your browser: <i>Settings, Install unknown apps</i>.</li>
+                <li class="mb-1">If Play Protect warns about an unrecognised app, choose <i>Install anyway</i>. The app is not on Google Play yet.</li>
+                <li class="mb-1">iPhone: Share, then Add to Home Screen.</li>{% else %}<li class="mb-1">Tap Add to Home Screen and follow the steps.</li>
+                <li class="mb-1">On iPhone use Safari: Share, then Add to Home Screen.</li>{% endif %}
+                <li>Open CircularAI and sign in.</li>
+              </ol>
+            </div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="container-xl pb-5" data-rv>
+    <div class="card text-center" style="background:linear-gradient(135deg,color-mix(in srgb,var(--a1) 20%,var(--panel)),color-mix(in srgb,var(--a2) 20%,var(--panel)))">
+      <div class="card-body py-5">
+        <h2 class="display-6">{% if user.is_authenticated %}Keep closing the loop{% else %}Start closing the loop{% endif %}</h2>
+        <p class="text-secondary my-3">{% if user.is_authenticated %}Scan an item, list it, and hand it to a collector near you.{% else %}Create a free account, scan your first item in a minute, and hand it to a collector near you.{% endif %}</p>
+        {% if user.is_authenticated %}
+          <a class="btn btn-accent btn-lg" href="{% url 'dashboard' %}">Open app</a>
+        {% else %}
+          <a class="btn btn-accent btn-lg" href="{% url 'signup' %}">Get started free</a>
+          <p class="small text-secondary mt-3 mb-0">Already have an account? <a href="{% url 'login' %}">Sign in</a></p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
 {% endblock %}
 {% block scripts %}
   <div id="fieldPhotos" data-json="{{ field_json }}" hidden></div>

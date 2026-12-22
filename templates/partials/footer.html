@@ -1,13 +1,13 @@
 {% load ca %}
 <footer class="foot2">
   <div class="wrap">
-    {% if not user.is_staff_member %}
+    {% if not user.is_staff_member and request.resolver_match.url_name != 'home' %}
       <div class="cta">
         <h2>{% tr 'Turn waste into value.' %}</h2>
         <p>Scan an item, see what it is worth, and hand it to a collector near you.</p>
         <a class="pillbtn d-inline-block"
-           href="{% if user.is_authenticated %}{% url 'scan' %}{% else %}{% url 'signup' %}{% endif %}">
-          {% if user.is_authenticated %}Scan an item{% else %}Get started free{% endif %}
+           href="{% if user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'signup' %}{% endif %}">
+          {% if user.is_authenticated %}Open app{% else %}Get started free{% endif %}
         </a>
       </div>
     {% endif %}

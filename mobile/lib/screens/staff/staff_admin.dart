@@ -232,6 +232,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(color: mutedOf(context), fontSize: 12.5)),
+                              if ('${u['app'] ?? ''}'.isNotEmpty)
+                                Text('App: ${u['app']}', style: TextStyle(color: Brand.ok, fontSize: 12, fontWeight: FontWeight.w700)),
                             ]),
                           ),
                           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -340,39 +342,95 @@ class ErrorsScreen extends StatelessWidget {
           return [const SizedBox(height: 80), const EmptyState(icon: Icons.check_circle_outline, title: 'No errors recorded')];
         }
         return [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              'The same failure on the same page is one row with a count. Tap a row for the full trace.',
+              style: TextStyle(color: mutedOf(context), fontSize: 12.5),
+            ),
+          ),
           for (final e in items)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Card(
-                child: ExpansionTile(
-                  shape: const Border(),
-                  collapsedShape: const Border(),
-                  title: Text('${e['kind']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('${e['path']} · ×${e['count']} · ${when(e['time'])}',
-                      style: TextStyle(color: mutedOf(context), fontSize: 12)),
-                  trailing: Pill('${e['status']}', color: stateColor('${e['status']}')),
-                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${e['message']}'),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(color: Brand.skin.panel2, borderRadius: BorderRadius.circular(10)),
-                      child: SelectableText('${e['trace']}', style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
-                    ),
-                    const SizedBox(height: 10),
-                    OutlinedButton(
-                      onPressed: () async {
-                        final r = await guard(context, () => s.api.post('staff/errors/', body: {'id': e['id']}));
-                        if (r != null) await reload();
-                      },
-                      child: Text(e['status'] == 'open' ? 'Mark resolved' : 'Re-open'),
-                    ),
-                  ],
-                ),
+              child: Panel(
+                onTap: () async {
+                  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ErrorDetailScreen(id: (e['id'] as num).toInt())));
+                  await reload();
+                },
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${e['kind']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 2),
+                      Text('${e['path']} · ×${e['count']} · ${when(e['last_seen'] ?? e['time'])}',
+                          maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: mutedOf(context), fontSize: 12)),
+                    ]),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    if (e['severity'] == 'critical') ...[const Pill('Critical', color: Brand.bad), const SizedBox(height: 4)],
+                    Pill('${e['status']}', color: stateColor('${e['status']}')),
+                  ]),
+                ]),
               ),
             ),
+        ];
+      },
+    );
+  }
+}
+
+/// One error. An alert about a failure opens this screen, so the developer lands on the exact problem.
+class ErrorDetailScreen extends StatelessWidget {
+  final int id;
+  const ErrorDetailScreen({super.key, required this.id});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ses(context);
+    return StaffPage(
+      title: 'Error #$id',
+      load: () => s.api.get('staff/errors/', query: {'id': '$id'}),
+      body: (context, d, reload) {
+        final items = rows(d['items']);
+        if (items.isEmpty) {
+          return [const SizedBox(height: 80), const EmptyState(icon: Icons.search_off, title: 'This error no longer exists')];
+        }
+        final e = items.first;
+        return [
+          Panel(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text('${e['kind']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
+                if (e['severity'] == 'critical') const Pill('Critical', color: Brand.bad),
+                const SizedBox(width: 6),
+                Pill('${e['status']}', color: stateColor('${e['status']}')),
+              ]),
+              const SizedBox(height: 10),
+              Text('Page: ${e['path']}'),
+              Text('Happened ${e['count']} time${num0(e['count']) == 1 ? '' : 's'}'),
+              Text('First seen ${dateTime('${e['time']}')}', style: TextStyle(color: mutedOf(context))),
+              Text('Last seen ${dateTime('${e['last_seen']}')}', style: TextStyle(color: mutedOf(context))),
+              if ('${e['user']}'.isNotEmpty) Text('First hit by ${e['user']}', style: TextStyle(color: mutedOf(context))),
+            ]),
+          ),
+          const Section('Message'),
+          Panel(child: SelectableText('${e['message']}')),
+          const Section('Trace'),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: Brand.skin.panel2, borderRadius: BorderRadius.circular(10)),
+            child: SelectableText('${e['trace']}'.isEmpty ? 'No trace recorded.' : '${e['trace']}',
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
+          ),
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: () async {
+              final r = await guard(context, () => s.api.post('staff/errors/', body: {'id': e['id']}));
+              if (r != null) await reload();
+            },
+            child: Text(e['status'] == 'open' ? 'Mark resolved' : 'Re-open'),
+          ),
         ];
       },
     );
