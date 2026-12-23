@@ -17,7 +17,7 @@
 .caa-tip{position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);font-size:10px;letter-spacing:.08em;color:var(--c);text-shadow:0 0 6px var(--c);white-space:nowrap;pointer-events:none}
 .caa[data-open="1"] .caa-tip{display:none}
 
-.caa-panel{position:absolute;width:min(380px,calc(100vw - 28px));max-height:min(620px,calc(100vh - 110px));display:flex;flex-direction:column;overflow:hidden;
+.caa-panel{position:absolute;width:min(380px,calc(100vw - 28px));height:min(560px,calc(100vh - 110px));max-height:min(560px,calc(100vh - 110px));display:flex;flex-direction:column;overflow:hidden;
   background:linear-gradient(160deg,rgba(10,30,70,.94),var(--bg));border:1px solid rgba(76,201,255,.55);border-radius:18px;
   box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 30px rgba(76,201,255,.25),inset 0 0 30px rgba(76,201,255,.07);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .caa-panel[hidden]{display:none}
@@ -53,8 +53,8 @@
 .caa-grid button.on{background:var(--c);color:#04223a;box-shadow:0 0 10px var(--c)}
 .caa-pos small{flex-basis:100%;color:#9fd8f5}
 
-.caa-body{position:relative;flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:9px;min-height:140px}
-.caa-m{max-width:88%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.45;white-space:pre-line;word-wrap:break-word}
+.caa-body{position:relative;flex:1 1 auto;min-height:0!important;overflow-y:auto;overscroll-behavior:contain;padding:12px;display:flex;flex-direction:column;gap:9px;}
+.caa-m{flex:none;max-width:88%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.45;white-space:pre-line;word-wrap:break-word}
 .caa-bot{align-self:flex-start;background:rgba(76,201,255,.12);border:1px solid rgba(76,201,255,.3);border-bottom-left-radius:4px}
 .caa-me{align-self:flex-end;background:linear-gradient(135deg,#1c86d6,#4a63e7);color:#fff;border-bottom-right-radius:4px}
 .caa-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -64,9 +64,10 @@
 .caa-typing span:nth-child(2){animation-delay:.15s}.caa-typing span:nth-child(3){animation-delay:.3s}
 @keyframes caaDot{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
 
-.caa-chips{display:flex;gap:6px;padding:4px 12px 8px;overflow-x:auto;scrollbar-width:none}
+.caa-head,.caa-pos,.caa-chips,.caa-form{flex:none}
+.caa-chips{display:flex;gap:6px;padding:8px 12px 10px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;border-top:1px solid rgba(76,201,255,.15);position:relative;background:rgba(6,18,42,.6)}
 .caa-chips::-webkit-scrollbar{display:none}
-.caa-chips button{flex:none;padding:5px 11px;border-radius:999px;border:1px solid rgba(76,201,255,.45);background:transparent;color:#bfe8ff;font-size:12.5px;cursor:pointer}
+.caa-chips button{flex:none;white-space:nowrap;line-height:1.25;padding:6px 12px;border-radius:999px;border:1px solid rgba(76,201,255,.45);background:transparent;color:#bfe8ff;font-size:12.5px;cursor:pointer}
 .caa-chips button:hover,.caa-chips button:focus-visible{background:rgba(76,201,255,.2);outline:none}
 .caa-form{display:flex;gap:6px;padding:8px 10px 10px;border-top:1px solid rgba(76,201,255,.25)}
 .caa-form input{flex:1;min-width:0;height:38px;border-radius:12px;border:1px solid rgba(76,201,255,.4);background:rgba(2,10,26,.6);color:#fff;padding:0 12px;font-size:14px}

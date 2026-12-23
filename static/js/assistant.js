@@ -154,18 +154,42 @@
   var speakOn = store.get('ca.asst.speak', '1') === '1', synth = window.speechSynthesis;
   var speakBtn = $('caaSpeak');
   function paintSpeak() { speakBtn.setAttribute('aria-pressed', speakOn ? 'true' : 'false'); speakBtn.textContent = speakOn ? '🔊' : '🔇'; }
+  // A soft, calm woman's voice: pick the best-sounding female voice the device has.
+  var FEMALE = ['aria', 'jenny', 'zira', 'samantha', 'google uk english female', 'google us english', 'libby', 'sonia', 'natasha', 'hazel', 'susan', 'karen', 'tessa', 'moira', 'fiona', 'victoria', 'allison', 'ava', 'serena', 'female', 'woman', 'catherine', 'linda', 'heera', 'neerja', 'zuri'];
+  var MALE = ['david', 'mark', 'george', 'guy', 'daniel', 'alex', 'fred', 'james', 'ryan', 'thomas', 'male', 'rishi', 'oliver', 'arthur', 'richard', 'brian', 'christopher', 'eric', 'roger', 'steffan', 'prabhat', 'abeo'];
+  function pickVoice(lang) {
+    var vs = synth ? synth.getVoices() : [], pre = lang.slice(0, 2);
+    var pool = vs.filter(function (v) { return v.lang.replace('_', '-').slice(0, 2) === pre; });
+    if (!pool.length) pool = vs;
+    function female(v) { var n = v.name.toLowerCase(); return FEMALE.some(function (f) { return n.indexOf(f) > -1; }) && !MALE.some(function (m) { return n.indexOf(m) > -1; }); }
+    var best = null, bs = -1;
+    pool.forEach(function (v) {
+      var n = v.name.toLowerCase(), s = 0;
+      if (female(v)) s += 10;
+      else if (MALE.some(function (m) { return n.indexOf(m) > -1; })) s -= 10;
+      if (/natural|neural|online/.test(n)) s += 5;          // the smoother, human-sounding voices
+      if (v.lang.replace('_', '-') === lang) s += 3;
+      if (/en-ke|en-gb|en-us/i.test(v.lang)) s += 1;
+      if (s > bs) { bs = s; best = v; }
+    });
+    return best;
+  }
   function speak(text) {
     if (!speakOn || !synth || !text) return;
     try {
       synth.cancel();
-      var u = new SpeechSynthesisUtterance(text.replace(/https?:\/\/\S+/g, ''));
-      var lang = (document.documentElement.lang || 'en').slice(0, 2) === 'sw' ? 'sw-KE' : 'en-KE';
-      u.lang = lang; u.rate = 1; u.pitch = 1;
-      var vs = synth.getVoices(), v = vs.filter(function (x) { return x.lang === lang; })[0] || vs.filter(function (x) { return x.lang.slice(0, 2) === lang.slice(0, 2); })[0];
+      var clean = text.replace(/https?:\/\/\S+/g, '').replace(/[\u{1F300}-\u{1FAFF}]/gu, '').replace(/\s+/g, ' ');
+      var lang = (document.documentElement.lang || 'en').slice(0, 2) === 'sw' ? 'sw-KE' : 'en-GB';
+      var v = pickVoice(lang), u = new SpeechSynthesisUtterance(clean);
+      u.lang = v ? v.lang : lang;
       if (v) u.voice = v;
+      u.rate = 0.92;    // unhurried
+      u.pitch = 1.12;   // a little higher and softer
+      u.volume = 0.9;
       synth.speak(u);
     } catch (e) {}
   }
+  if (synth && synth.addEventListener) synth.addEventListener('voiceschanged', function () { synth.getVoices(); });
   if (!synth) { speakBtn.hidden = true; }
   speakBtn.onclick = function () { speakOn = !speakOn; store.set('ca.asst.speak', speakOn ? '1' : '0'); if (!speakOn && synth) synth.cancel(); paintSpeak(); };
   paintSpeak();
