@@ -624,6 +624,34 @@ def admin_health(request):
 
 
 @role_required('admin', 'analyst')
+def admin_app_users(request):
+    from . import adoption
+
+    status = request.GET.get('status', '')
+    platform = request.GET.get('platform', '')
+    outdated = request.GET.get('outdated', '')
+    summary, rows = adoption.app_users(status, platform, outdated)
+    return render(
+        request,
+        'console/app_users.html',
+        {
+            's': summary,
+            'rows': paginate(request, rows, 25),
+            'status': status,
+            'platform': platform,
+            'outdated': outdated,
+            'tiles': [
+                ('Installs', summary['installs'], '?'),
+                ('Online now', summary['online'], '?status=online'),
+                ('Used this week', summary['week'], '?'),
+                ('Need to update', summary['outdated'], '?outdated=yes'),
+                ('Never opened the app', summary['never'], '/console/users/?app=no'),
+            ],
+        },
+    )
+
+
+@role_required('admin', 'analyst')
 def admin_analytics(request):
     from . import adoption
 

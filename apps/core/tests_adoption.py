@@ -39,10 +39,11 @@ class AdoptionTests(TestCase):
         self.assertFalse(r.json()['update'])
         self.assertEqual(AppInstall.objects.filter(user=self.gen).count(), 1)
 
-    def test_staff_ping_not_counted_as_member_install(self):
+    def test_staff_ping_is_recorded_but_not_counted_as_member_adoption(self):
         self.client.post('/api/v1/app/ping/', {'platform': 'android', 'version': '1.0.0'},
                          content_type='application/json', **self.H(self.dev))
-        self.assertFalse(AppInstall.objects.exists())
+        self.assertEqual(AppInstall.objects.filter(user=self.dev).count(), 1)
+        self.assertEqual(adoption.stats()['installed'], 0)
 
     def test_web_app_ping_counts_web_install(self):
         self.client.force_login(self.gen)
@@ -179,3 +180,31 @@ class AdoptionTests(TestCase):
         self.assertEqual(html.count('Get started free'), 1)
         self.client.force_login(self.gen)
         self.assertContains(self.client.get('/how-it-works/'), 'Open app')
+
+
+class AppUsersPageTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.adm = mk('adm@x.com', 'admin')
+        self.gen, self.col = mk('gen@x.com', 'generator'), mk('col@x.com', 'collector')
+
+    def test_page_shows_online_and_outdated(self):
+        self.client.force_login(self.adm)
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.api.models import AppInstall, AppRelease
+
+        AppRelease.objects.update_or_create(platform='android', defaults={'version': '1.2.0', 'url': 'https://x.test/a.apk'})
+        AppInstall.objects.create(user=self.gen, platform='android', app_version='1.0.0')
+        old = AppInstall.objects.create(user=self.col, platform='android', app_version='1.2.0')
+        AppInstall.objects.filter(pk=old.pk).update(last_seen=timezone.now() - timedelta(days=9))
+        from apps.core import adoption
+
+        s, rows = adoption.app_users()
+        self.assertEqual((s['installs'], s['online'], s['outdated'], s['idle']), (2, 1, 1, 1))
+        self.assertEqual([r['outdated'] for r in rows if r['user'] == self.gen], [True])
+        r = self.client.get('/console/app-users/?outdated=yes')
+        self.assertContains(r, 'Update to 1.2.0')
+        self.assertEqual(self.client.get('/export/appusers/?fmt=xlsx').status_code, 200)

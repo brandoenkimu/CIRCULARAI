@@ -60,7 +60,7 @@ def app_ping(request):
     platform = str(d.get('platform', '')).lower()[:10]
     platform = platform if platform in ('android', 'ios') else 'android'
     version = str(d.get('version', '')).strip()[:20]
-    if request.user.role in MEMBERS and version:
+    if version:
         AppInstall.objects.update_or_create(
             user=request.user, platform=platform, defaults={'app_version': version}
         )

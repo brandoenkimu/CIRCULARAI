@@ -1,0 +1,48 @@
+{% extends "app.html" %}
+{% block title %}App users{% endblock %}
+{% block content %}
+  <div class="eyebrow">Adoption</div>
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+    <h1 class="h2 mb-0">App users</h1>
+    {% include "partials/export_menu.html" with key="appusers" %}
+  </div>
+  <p class="small text-secondary mb-3">Everyone who opened the CircularAI app, with the version they run and when they last used it. The app reports to the server when it opens and about every 4 minutes while it stays open, so "Online now" means active in the last 6 minutes.</p>
+
+  <div class="row g-2 mb-3">
+    {% for label, n, link in tiles %}
+      <div class="col-6 col-md-3 col-xl"><a class="text-decoration-none" style="color:inherit" href="{{ link }}"><div class="card h-100"><div class="card-body py-3"><div class="xs text-secondary">{{ label }}</div><div class="h3 mb-0">{{ n }}</div></div></div></a></div>
+    {% endfor %}
+  </div>
+
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <a class="btn btn-sm {% if not status and not outdated and not platform %}btn-accent{% else %}btn-soft{% endif %}" href="?">All</a>
+    <a class="btn btn-sm {% if status == 'online' %}btn-accent{% else %}btn-soft{% endif %}" href="?status=online">Online now</a>
+    <a class="btn btn-sm {% if status == 'today' %}btn-accent{% else %}btn-soft{% endif %}" href="?status=today">Used today</a>
+    <a class="btn btn-sm {% if status == 'idle' %}btn-accent{% else %}btn-soft{% endif %}" href="?status=idle">Inactive 7+ days</a>
+    <a class="btn btn-sm {% if outdated == 'yes' %}btn-accent{% else %}btn-soft{% endif %}" href="?outdated=yes">Need to update</a>
+    <a class="btn btn-sm {% if platform == 'android' %}btn-accent{% else %}btn-soft{% endif %}" href="?platform=android">Android</a>
+    <a class="btn btn-sm {% if platform == 'ios' %}btn-accent{% else %}btn-soft{% endif %}" href="?platform=ios">iPhone</a>
+    <a class="btn btn-sm {% if platform == 'web' %}btn-accent{% else %}btn-soft{% endif %}" href="?platform=web">Home-screen website</a>
+    <a class="btn btn-sm btn-soft" href="{% url 'admin-users' %}?app=no">Members without the app ({{ s.never }})</a>
+  </div>
+
+  <div class="card"><div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th>Member</th><th>Installed on</th><th>Version</th><th>Usage</th><th>Last used</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+        <tr>
+          <td><b>{{ r.name }}</b><div class="xs text-secondary">{{ r.email }} · {{ r.role }}</div></td>
+          <td>{{ r.label }}</td>
+          <td>{% if r.version %}{{ r.version }}{% if r.outdated %} <span class="badge text-bg-warning">Update to {{ r.latest }}</span>{% else %} <span class="badge text-bg-success">Current</span>{% endif %}{% else %}<span class="text-secondary">-</span>{% endif %}</td>
+          <td>{% if r.status == 'online' %}<span class="badge text-bg-success">● Online now</span>{% elif r.status == 'today' %}<span class="badge text-bg-info">Today</span>{% elif r.status == 'week' %}<span class="badge badge-soft">This week</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
+          <td class="small">{{ r.last_seen|timesince }} ago<div class="xs text-secondary">first opened {{ r.first_seen|date:"d M Y" }}</div></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-secondary py-4">
+          Nothing recorded yet. A person appears here after they sign in to a build of the app that includes the install report (version 1.0.0 or newer built after this update), and after the database update has been applied. Ask them to open the app once while online.
+        </td></tr>
+      {% endfor %}
+    </tbody></table></div></div>
+  {% include "partials/pager.html" with page=rows %}
+  <p class="xs text-secondary mt-2">Newest version on record: {% for k, v in s.latest.items %}{% if v %}{{ k }} {{ v }}{% if not forloop.last %} · {% endif %}{% endif %}{% endfor %}. Change it under App releases in the Django admin to prompt people to update.</p>
+{% endblock %}

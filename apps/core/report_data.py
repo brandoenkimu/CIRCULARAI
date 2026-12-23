@@ -231,6 +231,26 @@ def members_report(user):
     )
 
 
+def app_users_report(user):
+    from . import adoption
+
+    s, rows = adoption.app_users()
+    names = {'online': 'Online now', 'today': 'Used today', 'week': 'Used this week', 'idle': 'Inactive 7+ days'}
+    return Report(
+        'appusers', 'App users', 'Who installed the app, who is using it now, and who needs to update', by=_by(user),
+        kpis=[('Installs', s['installs'], 'int', f"{s['people']} people"), ('Online now', s['online'], 'int', 'in the last 6 minutes'),
+              ('Used this week', s['week'], 'int', ''), ('Need to update', s['outdated'], 'int', 'on an old version')],
+        tables=[
+            Table('App users', [('Name', TEXT, 24), ('Email', TEXT, 30), ('Role', TEXT, 14), ('Installed on', TEXT, 20), ('Version', TEXT, 10), ('Newest', TEXT, 10), ('Update needed', TEXT, 14), ('Usage', TEXT, 18), ('First opened', 'datetime', 19), ('Last used', 'datetime', 19)],
+                  [(r['name'], r['email'], r['role'], r['label'], r['version'], r['latest'], 'Yes' if r['outdated'] else 'No', names[r['status']], r['first_seen'], r['last_seen']) for r in rows], sheet='App users'),
+            Table('Usage', [('Usage', TEXT, 22), ('People', 'int', 10)], [('Online now', s['online']), ('Used today', s['today'] - s['online']), ('Used this week', s['week'] - s['today']), ('Inactive 7+ days', s['idle'])], totals=(1,), sheet='Usage'),
+            Table('Versions', [('Status', TEXT, 22), ('Installs', 'int', 10)], [('Up to date', s['current']), ('Need to update', s['outdated'])], sheet='Versions'),
+        ],
+        charts=[Chart('donut', 'Usage', 1, 0, 1, 4), Chart('donut', 'Up to date or old', 2, 0, 1, 2)],
+        notes=[f"Members who never opened the app: {s['never']}. Newest versions: " + ', '.join(f'{k} {v}' for k, v in s['latest'].items() if v)],
+    )
+
+
 # key -> (roles allowed, builder, label)
 REPORTS = {
     'ledger': (('admin',), ledger, 'Full payment ledger'),
@@ -243,4 +263,5 @@ REPORTS = {
     'errors': (('admin', 'developer'), errors_report, 'Error log'),
     'audit': (('admin',), audit_report, 'Audit log'),
     'members': (('admin',), members_report, 'Members and staff'),
+    'appusers': (('admin', 'analyst'), app_users_report, 'App users'),
 }

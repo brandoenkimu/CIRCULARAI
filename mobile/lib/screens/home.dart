@@ -59,7 +59,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   void _refresh() {
-    if (mounted) Session.read(context).refreshCounts();
+    if (!mounted) return;
+    final s = Session.read(context);
+    s.refreshCounts();
+    s.beat();
   }
 
   List<_Tab> _tabs(Session s) {

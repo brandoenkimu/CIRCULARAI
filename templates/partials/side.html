@@ -72,6 +72,8 @@
       {% if user.role == "analyst" %}
         <a class="{% if p == 'admin-analytics' %}on{% endif %}"
            href="{% url 'admin-analytics' %}">{% icon 'chart' %}Analytics</a>
+        <a class="{% if p == 'admin-app-users' %}on{% endif %}"
+           href="{% url 'admin-app-users' %}">{% icon 'pulse' %}App users</a>
         <a class="{% if p == 'admin-warehouse' %}on{% endif %}"
            href="{% url 'admin-warehouse' %}">{% icon 'db' %}Data warehouse</a>
         <a class="{% if p == 'model-eval' %}on{% endif %}"
@@ -119,6 +121,8 @@
       <div class="cap mt-3">Data and AI</div>
       <a class="{% if p == 'admin-analytics' %}on{% endif %}"
          href="{% url 'admin-analytics' %}">{% icon 'chart' %}Analytics</a>
+      <a class="{% if p == 'admin-app-users' %}on{% endif %}"
+         href="{% url 'admin-app-users' %}">{% icon 'pulse' %}App users</a>
       <a class="{% if p == 'admin-warehouse' %}on{% endif %}"
          href="{% url 'admin-warehouse' %}">{% icon 'db' %}Data warehouse</a>
       <a class="{% if p == 'admin-mining' %}on{% endif %}"

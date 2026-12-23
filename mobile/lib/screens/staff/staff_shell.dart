@@ -95,7 +95,10 @@ class _StaffShellState extends State<StaffShell> with WidgetsBindingObserver {
   }
 
   void _refresh() {
-    if (mounted) Session.read(context).refreshCounts();
+    if (!mounted) return;
+    final s = Session.read(context);
+    s.refreshCounts();
+    s.beat();
   }
 
   @override

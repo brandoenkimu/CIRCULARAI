@@ -39,6 +39,7 @@ class Session extends ChangeNotifier {
   /// Never throws: a failed ping must not get in the way of using the app.
   void pingApp() {
     if (token == null) return;
+    _lastBeat = DateTime.now();
     appInfo = () async {
       try {
         return await api.post('app/ping/', body: {
@@ -48,6 +49,22 @@ class Session extends ChangeNotifier {
       } catch (_) {
         return null;
       }
+    }();
+  }
+
+  DateTime? _lastBeat;
+
+  /// Tells the server "this app is open right now". Called when the app opens, comes back to the front and on a
+  /// timer, but at most once every 4 minutes so it never uses noticeable data. Never throws.
+  void beat() {
+    if (token == null || user == null) return;
+    final now = DateTime.now();
+    if (_lastBeat != null && now.difference(_lastBeat!) < const Duration(minutes: 4)) return;
+    _lastBeat = now;
+    () async {
+      try {
+        await api.post('app/ping/', body: {'platform': Platform.isIOS ? 'ios' : 'android', 'version': Config.appVersion});
+      } catch (_) {}
     }();
   }
 

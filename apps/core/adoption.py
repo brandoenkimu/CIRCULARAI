@@ -118,3 +118,71 @@ def send_reminders(dry_run=False):
             AdoptionReminder.objects.create(user=u, kind=kind)
         sent[kind] += 1
     return sent
+
+
+ONLINE_MINUTES = 6  # the app reports about every 4 minutes while it is open
+
+
+def _vt(v):
+    try:
+        return tuple(int(x) for x in str(v).strip().split('+')[0].split('.')[:3])
+    except ValueError:
+        return (0,)
+
+
+def latest_versions():
+    """{'android': '1.2.0', 'ios': ...}: the newest version per platform (App release in admin, else the settings value)."""
+    from django.conf import settings
+
+    from apps.api.models import AppRelease
+
+    out = {r.platform: r.version for r in AppRelease.objects.all()}
+    for p in ('android', 'ios'):
+        out.setdefault(p, settings.APP_VERSION or '')
+    return out
+
+
+def app_users(status='', platform='', outdated=''):
+    """Everyone who has opened the app (or the home-screen website), with what they run and when they last used it.
+    status: online / today / week / idle.  outdated: 'yes' for people on an old version.
+    Returns (summary, rows) where rows are dicts ready for a table or an export."""
+    from apps.api.models import AppInstall
+
+    now = timezone.now()
+    latest = latest_versions()
+    rows = []
+    for a in AppInstall.objects.select_related('user').order_by('-last_seen'):
+        u = a.user
+        if not u.is_active or u.is_demo:
+            continue
+        age = now - a.last_seen
+        st = 'online' if age <= timedelta(minutes=ONLINE_MINUTES) else 'today' if age <= timedelta(days=1) else 'week' if age <= timedelta(days=7) else 'idle'
+        newest = latest.get(a.platform, '')
+        old = bool(a.platform in ('android', 'ios') and newest and a.app_version and _vt(a.app_version) < _vt(newest))
+        rows.append(
+            {
+                'user': u, 'name': u.name, 'email': u.email, 'role': u.get_role_display(), 'platform': a.platform,
+                'label': {'android': 'Android app', 'ios': 'iPhone app', 'web': 'Home-screen website'}.get(a.platform, a.platform),
+                'version': a.app_version if a.platform != 'web' else '', 'latest': newest if a.platform != 'web' else '',
+                'outdated': old, 'status': st, 'first_seen': a.first_seen, 'last_seen': a.last_seen,
+            }
+        )
+    summary = {
+        'installs': len(rows),
+        'people': len({r['user'].pk for r in rows}),
+        'online': sum(r['status'] == 'online' for r in rows),
+        'today': sum(r['status'] in ('online', 'today') for r in rows),
+        'week': sum(r['status'] in ('online', 'today', 'week') for r in rows),
+        'idle': sum(r['status'] == 'idle' for r in rows),
+        'outdated': sum(r['outdated'] for r in rows),
+        'current': sum(not r['outdated'] and r['platform'] != 'web' for r in rows),
+        'latest': latest,
+        'never': members().exclude(pk__in=AppInstall.objects.values('user_id')).count(),
+    }
+    if status:
+        rows = [r for r in rows if r['status'] == status or (status == 'today' and r['status'] == 'online')]
+    if platform:
+        rows = [r for r in rows if r['platform'] == platform]
+    if outdated == 'yes':
+        rows = [r for r in rows if r['outdated']]
+    return summary, rows

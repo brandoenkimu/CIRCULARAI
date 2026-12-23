@@ -42,6 +42,7 @@ urlpatterns = [
     path('app/qr.svg', v.app_qr, name='app-qr'),
     path('console/health/', v.admin_health, name='admin-health'),
     path('console/analytics/', v.admin_analytics, name='admin-analytics'),
+    path('console/app-users/', v.admin_app_users, name='admin-app-users'),
     path('console/warehouse/', v.admin_warehouse, name='admin-warehouse'),
     path('console/mining/', v.admin_mining, name='admin-mining'),
 ]
