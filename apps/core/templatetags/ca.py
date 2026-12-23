@@ -63,3 +63,23 @@ def tr(context, text):
     from apps.core.i18n import translate
 
     return translate(text, context.get('LANG', 'en'))
+
+
+@register.simple_tag(takes_context=True)
+def assistant_data(context):
+    """Everything the CircuraAI Assistant knows, as JSON: the help-centre FAQ, the sign-in state and the role."""
+    from django.utils.html import json_script
+
+    from apps.core.helpdesk import FAQ
+
+    u = context.get('user')
+    authed = bool(u and u.is_authenticated)
+    data = {
+        'auth': authed,
+        'name': (u.name.split()[0] if authed and getattr(u, 'name', '') else ''),
+        'role': getattr(u, 'role', '') if authed else '',
+        'staff': bool(authed and getattr(u, 'is_staff_member', False)),
+        'faq': [{'q': q, 'a': a, 'section': s} for s, items in FAQ for q, a in items],
+        'email': 'help@circularai.app',
+    }
+    return json_script(data, 'caAsstData')

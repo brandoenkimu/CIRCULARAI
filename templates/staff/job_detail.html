@@ -1,6 +1,50 @@
 {% extends "base.html" %}
 
 {% block title %}{{ job.title }}{% endblock %}
+{% block scripts %}
+<style>
+  .wz-bar{height:6px;border-radius:6px;background:rgba(127,127,127,.2);overflow:hidden;margin:6px 0}
+  .wz-bar i{display:block;height:100%;width:33%;background:linear-gradient(90deg,#17c3b2,#e9b23b);transition:width .3s}
+  .wz-review{background:rgba(23,195,178,.1)}
+</style>
+<script>
+(function(){
+  var f=document.getElementById('applyForm'); if(!f) return;
+  var steps=[].slice.call(f.querySelectorAll('[data-step]')), cur=+(f.dataset.start||1);
+  var labels=['About you','Your CV','Review and send'];
+  var back=document.getElementById('wzBack'), next=document.getElementById('wzNext'), send=document.getElementById('wzSend');
+  function show(n){
+    cur=n;
+    steps.forEach(function(s){s.hidden=(+s.dataset.step!==n)});
+    document.getElementById('wzFill').style.width=(n*33.4)+'%';
+    document.getElementById('wzLabel').textContent='Step '+n+' of 3 · '+labels[n-1];
+    back.hidden=n===1; next.hidden=n===3; send.hidden=n!==3;
+    if(n===3){
+      var v=function(id){var e=f.querySelector('[name='+id+']');return e&&e.value||'-'};
+      var cv=f.querySelector('[name=cv_file]');
+      document.getElementById('wzReview').innerHTML='<b>'+v('name')+'</b> · '+v('email')+' · '+v('phone')+'<br>CV: '+((cv&&cv.files[0])?cv.files[0].name:(v('cv_link')!=='-'?'link given':'none yet'));
+    }
+  }
+  function ok(n){
+    var s=steps[n-1], good=true;
+    [].slice.call(s.querySelectorAll('input,select,textarea')).forEach(function(i){
+      if(i.name==='website') return;
+      var bad=false;
+      if(n===1&&(i.name==='name'||i.name==='email'||i.name==='phone')) bad=!i.value.trim()||(i.type==='email'&&!/^\S+@\S+\.\S+$/.test(i.value));
+      if(n===2&&i.name==='cv_file'){var l=f.querySelector('[name=cv_link]'); bad=!(i.files&&i.files.length)&&!(l&&l.value.trim());
+        if(i.files&&i.files[0]&&i.files[0].size>5*1024*1024){bad=true;alert('The file is larger than 5 MB.')}}
+      if(n===3&&i.name==='cover_letter') bad=!i.value.trim();
+      i.style.outline=bad?'2px solid #e5484d':''; if(bad) good=false;
+    });
+    return good;
+  }
+  next.onclick=function(){ if(ok(cur)) show(cur+1) };
+  back.onclick=function(){ show(cur-1) };
+  f.addEventListener('submit',function(e){ if(!ok(3)){e.preventDefault();return} send.disabled=true; send.textContent='Checking your CV...' });
+  show(cur);
+})();
+</script>
+{% endblock %}
 
 {% block content %}
   <a class="small" href="{% url 'careers' %}">All positions</a>
@@ -23,14 +67,38 @@
       <div class="card">
         <div class="card-body">
           {% if job.accepting %}
-            <h2 class="h6">Apply</h2>
-            <form method="post">
+            <h2 class="h6 mb-1">Apply in 3 quick steps</h2>
+            <div class="wz-bar" aria-hidden="true"><i id="wzFill"></i></div>
+            <div class="xs text-secondary mb-3" id="wzLabel">Step 1 of 3 · About you</div>
+            <form method="post" enctype="multipart/form-data" id="applyForm" novalidate data-start="{{ errors_step }}">
               {% csrf_token %}
               <div style="position: absolute; left: -9999px" aria-hidden="true">
                 <input name="website" tabindex="-1" autocomplete="off">
               </div>
-              {% include "partials/fields.html" with form=form %}
-              <button class="btn btn-accent w-100">Send application</button>
+              {% for e in form.non_field_errors %}<div class="small text-danger mb-2">{{ e }}</div>{% endfor %}
+              <section data-step="1">
+                {% for f in form.visible_fields %}{% if f.name == 'name' or f.name == 'email' or f.name == 'phone' or f.name == 'education' or f.name == 'years_experience' %}
+                  <div class="mb-3"><label class="form-label small" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<div class="small text-danger">{{ e }}</div>{% endfor %}</div>
+                {% endif %}{% endfor %}
+              </section>
+              <section data-step="2" hidden>
+                {% for f in form.visible_fields %}{% if f.name == 'skills' or f.name == 'portfolio' or f.name == 'cv_file' or f.name == 'cv_link' %}
+                  <div class="mb-3"><label class="form-label small" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<div class="small text-danger">{{ e }}</div>{% endfor %}</div>
+                {% endif %}{% endfor %}
+                <div class="xs text-secondary">Our CircularAI checker reads your CV in seconds to confirm it is complete. A person always makes the final decision.</div>
+              </section>
+              <section data-step="3" hidden>
+                {% for f in form.visible_fields %}{% if f.name == 'cover_letter' %}
+                  <div class="mb-3"><label class="form-label small" for="{{ f.id_for_label }}">Why do you want this job?</label>{{ f }}{% for e in f.errors %}<div class="small text-danger">{{ e }}</div>{% endfor %}</div>
+                {% endif %}{% endfor %}
+                <div class="small p-2 rounded wz-review" id="wzReview"></div>
+                <div class="xs text-secondary mt-2">After you send this we email you a link to follow your application, and we write to you at every step.</div>
+              </section>
+              <div class="d-flex gap-2 mt-3">
+                <button type="button" class="btn btn-soft" id="wzBack" hidden>Back</button>
+                <button type="button" class="btn btn-accent flex-fill" id="wzNext">Continue</button>
+                <button class="btn btn-accent flex-fill" id="wzSend" hidden>Send application</button>
+              </div>
             </form>
           {% else %}
             <p class="mb-0">Applications for this position are closed.</p>

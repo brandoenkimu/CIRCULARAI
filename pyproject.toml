@@ -19,6 +19,8 @@ dependencies = [
   "segno",
   "openpyxl",
   "reportlab",
+  "pypdf",
+  "python-docx",
 ]
 
 [tool.uv]

@@ -1,0 +1,51 @@
+{% load static ca %}
+{# CircuraAI Assistant: website only (the mobile app does not include this file). #}
+<link rel="stylesheet" href="{% static 'css/assistant.css' %}?v=1">
+{% assistant_data %}
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="caHead" viewBox="0 0 100 100">
+      <path d="M58 8C40 8 28 20 28 38c0 8-4 12-6 16l6 2-1 6 4 2c-1 6 3 10 9 11v15h30V70c8-8 12-20 10-34C78 20 70 8 58 8z" fill="rgba(80,170,255,.10)" stroke="currentColor" stroke-width="1.2"/>
+      <g stroke="currentColor" stroke-width=".6" opacity=".85" fill="none">
+        <path d="M58 8L44 22 36 38 30 50M58 8L66 24 78 36M44 22L66 24 56 38 36 38 44 22M56 38L66 24M56 38L40 58 36 38M56 38L72 52 78 36M40 58L50 70 70 70 72 52 56 38M40 58L31 64M50 70L40 75M72 52L80 36M44 22L36 38"/>
+        <path d="M50 70L56 38M66 24L78 36"/>
+      </g>
+      <g fill="currentColor"><circle cx="58" cy="8" r="1.6"/><circle cx="44" cy="22" r="1.6"/><circle cx="66" cy="24" r="1.6"/><circle cx="36" cy="38" r="1.6"/><circle cx="56" cy="38" r="2.2"/><circle cx="78" cy="36" r="1.6"/><circle cx="40" cy="58" r="1.6"/><circle cx="72" cy="52" r="1.6"/><circle cx="50" cy="70" r="1.6"/><circle cx="70" cy="70" r="1.6"/><circle cx="30" cy="50" r="1.4"/><circle cx="31" cy="64" r="1.4"/><circle cx="40" cy="75" r="1.4"/></g>
+    </symbol>
+  </defs>
+</svg>
+
+<div id="caAsst" class="caa caa-br" data-open="0" hidden>
+  <section id="caaPanel" class="caa-panel" role="dialog" aria-label="CircuraAI Assistant" aria-modal="false" hidden>
+    <header class="caa-head" id="caaHead">
+      <div class="caa-holo" aria-hidden="true"><svg class="caa-headsvg"><use href="#caHead"/></svg><i class="caa-beam"></i><i class="caa-ring caa-r1"></i><i class="caa-ring caa-r2"></i></div>
+      <div class="caa-title"><b>CircuraAI Assistant</b><small id="caaStatus">AI-powered · here to help</small></div>
+      <div class="caa-tools">
+        <button type="button" id="caaSpeak" class="caa-ic" aria-pressed="true" aria-label="Read answers aloud" title="Read answers aloud">🔊</button>
+        <button type="button" id="caaPosBtn" class="caa-ic caa-desk" aria-label="Move the assistant" title="Pin to another place">⌖</button>
+        <button type="button" id="caaClose" class="caa-ic" aria-label="Close">✕</button>
+      </div>
+    </header>
+    <div class="caa-pos" id="caaPos" hidden role="group" aria-label="Pin the assistant to">
+      <span>Pin to</span>
+      <div class="caa-grid">
+        <button type="button" data-pos="tl" aria-label="Top left">↖</button><span></span><button type="button" data-pos="tr" aria-label="Top right">↗</button>
+        <button type="button" data-pos="ml" aria-label="Middle left">←</button><span class="caa-dot"></span><button type="button" data-pos="mr" aria-label="Middle right">→</button>
+        <button type="button" data-pos="bl" aria-label="Bottom left">↙</button><span></span><button type="button" data-pos="br" aria-label="Bottom right">↘</button>
+      </div>
+      <small>Tip: you can also drag the round button.</small>
+    </div>
+    <div class="caa-body" id="caaBody" aria-live="polite"></div>
+    <div class="caa-chips" id="caaChips"></div>
+    <form class="caa-form" id="caaForm" autocomplete="off">
+      <button type="button" id="caaMic" class="caa-ic caa-mic" aria-label="Speak to the assistant" title="Speak">🎤</button>
+      <input id="caaInput" type="text" maxlength="300" placeholder="Ask or say where you want to go..." aria-label="Message">
+      <button class="caa-send" aria-label="Send">➤</button>
+    </form>
+  </section>
+  <button type="button" id="caaOrb" class="caa-orb" aria-label="Open CircuraAI Assistant" aria-expanded="false">
+    <svg class="caa-orbsvg"><use href="#caHead"/></svg><i class="caa-pulse"></i>
+    <span class="caa-tip">CircuraAI</span>
+  </button>
+</div>
+<script src="{% static 'js/assistant.js' %}?v=1" defer></script>

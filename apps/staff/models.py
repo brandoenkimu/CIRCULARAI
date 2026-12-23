@@ -128,6 +128,12 @@ class JobPosting(models.Model):
         )
 
 
+def _token():
+    import uuid
+
+    return uuid.uuid4().hex
+
+
 class Application(models.Model):
     STATUS = [
         ('new', 'New'),
@@ -147,6 +153,29 @@ class Application(models.Model):
     status = models.CharField(max_length=12, choices=STATUS, default='new')
     notes = models.CharField(max_length=300, blank=True)
     created = models.DateTimeField(auto_now_add=True)
+
+    # --- onboarding and CV check
+    EDUCATION = [
+        ('', 'Select'),
+        ('secondary', 'Secondary school'),
+        ('certificate', 'Certificate'),
+        ('diploma', 'Diploma'),
+        ('degree', "Bachelor's degree"),
+        ('masters', "Master's degree or higher"),
+    ]
+    AI = [('pending', 'Not checked'), ('valid', 'Valid CV'), ('review', 'Needs a human look'), ('invalid', 'Not a valid CV')]
+    cv_file = models.FileField(upload_to='cvs/', blank=True)
+    education = models.CharField(max_length=12, choices=EDUCATION, blank=True)
+    years_experience = models.PositiveSmallIntegerField(default=0)
+    skills = models.CharField(max_length=300, blank=True)
+    portfolio = models.URLField(blank=True)
+    token = models.CharField(max_length=32, db_index=True, default=_token)
+    ai_verdict = models.CharField(max_length=8, choices=AI, default='pending')
+    ai_score = models.PositiveSmallIntegerField(null=True, blank=True)
+    ai_report = models.JSONField(default=dict, blank=True)
+    cv_hash = models.CharField(max_length=64, blank=True, db_index=True)
+    interview_at = models.DateTimeField(null=True, blank=True)
+    interview_where = models.CharField(max_length=200, blank=True)
 
     class Meta:
         ordering = ['-created']

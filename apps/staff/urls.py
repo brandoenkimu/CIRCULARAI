@@ -13,6 +13,9 @@ urlpatterns = [
     path('hr/payroll/<int:pk>/', views.hr_payslip_edit, name='hr-payslip'),
     path('hr/jobs/', views.hr_jobs, name='hr-jobs'),
     path('hr/applications/', views.hr_applications, name='hr-applications'),
+    path('hr/applications/<int:pk>/', views.hr_application, name='hr-application'),
+    path('hr/applications/<int:pk>/cv/', views.hr_cv, name='hr-cv'),
+    path('careers/status/<str:token>/', views.application_track, name='application-track'),
     path('careers/', views.careers, name='careers'),
     path('careers/<int:pk>/', views.job_detail, name='job-detail'),
 ]

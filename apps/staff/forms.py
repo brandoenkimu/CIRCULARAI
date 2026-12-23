@@ -100,11 +100,47 @@ class JobForm(BootstrapMixin, forms.ModelForm):
 
 class ApplicationForm(BootstrapMixin, forms.ModelForm):
     website = forms.CharField(required=False)  # honeypot: real people leave it empty
+    cv_file = forms.FileField(
+        required=False,
+        label='Your CV (PDF or Word, up to 5 MB)',
+        widget=forms.ClearableFileInput(attrs={'accept': '.pdf,.docx,.txt', 'class': 'form-control'}),
+    )
 
     class Meta:
         model = Application
-        fields = ['name', 'email', 'phone', 'cv_link', 'cover_letter']
-        widgets = {'cover_letter': forms.Textarea(attrs={'rows': 6})}
+        fields = ['name', 'email', 'phone', 'education', 'years_experience', 'skills', 'portfolio', 'cv_file', 'cv_link', 'cover_letter']
+        widgets = {
+            'cover_letter': forms.Textarea(attrs={'rows': 6}),
+            'years_experience': forms.NumberInput(attrs={'min': 0, 'max': 50}),
+            'skills': forms.TextInput(attrs={'placeholder': 'e.g. Python, Django, customer support'}),
+        }
+        labels = {'cv_link': 'Or a link to your CV (optional)', 'portfolio': 'Portfolio, GitHub or LinkedIn (optional)'}
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.fields['years_experience'].required = False
+        self.fields['education'].required = False
+
+    def clean_years_experience(self):
+        return self.cleaned_data.get('years_experience') or 0
+
+    def clean_cv_file(self):
+        from .cvcheck import ALLOWED, MAX_BYTES
+
+        f = self.cleaned_data.get('cv_file')
+        if f:
+            ext = '.' + f.name.lower().rpartition('.')[2]
+            if ext not in ALLOWED:
+                raise forms.ValidationError('Upload a PDF, Word (.docx) or text file.')
+            if f.size > MAX_BYTES:
+                raise forms.ValidationError('The file is larger than 5 MB.')
+        return f
+
+    def clean(self):
+        d = super().clean()
+        if not d.get('cv_file') and not d.get('cv_link'):
+            self.add_error('cv_file', 'Upload your CV, or give a link to it.')
+        return d
 
     def clean_website(self):
         if self.cleaned_data['website']:

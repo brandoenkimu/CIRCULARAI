@@ -25,6 +25,7 @@ from .forms import (
     StaffCreateForm,
     StaffProfileForm,
 )
+from . import hiring
 from .models import Application, Attendance, JobPosting, Payslip, StaffProfile
 
 U = get_user_model()
@@ -390,21 +391,82 @@ def hr_applications(request):
                 ),
             )
         elif action in dict(Application.STATUS) and action != 'hired':
-            app.status = action
-            app.notes = request.POST.get('notes', app.notes)[:300]
-            app.save(update_fields=['status', 'notes'])
+            when = _parse_when(request.POST.get('interview_at', ''))
+            sent = hiring.change_status(
+                app, action, note=request.POST.get('notes', ''), interview_at=when,
+                interview_where=request.POST.get('interview_where', ''),
+            )
             audit(request, 'hr.application_status', f'{app.email} -> {action}')
+            if action in hiring.NEXT:
+                messages.success(request, f'{app.name} moved to {action}. ' + ('The applicant was emailed.' if sent else 'The email could not be sent.'))
+        nxt = request.POST.get('next', '')
+        if nxt.startswith('/hr/applications/'):
+            return redirect(nxt)
         return redirect('hr-applications')
     qs = Application.objects.select_related('job')
     if request.GET.get('job', '').isdigit():
         qs = qs.filter(job_id=int(request.GET['job']))
     if request.GET.get('status') in dict(Application.STATUS):
         qs = qs.filter(status=request.GET['status'])
+    if request.GET.get('ai') in dict(Application.AI):
+        qs = qs.filter(ai_verdict=request.GET['ai'])
+    if request.GET.get('sort') == 'ai':
+        qs = qs.order_by('-ai_score', '-created')
     return render(
         request,
         'staff/hr_applications.html',
-        {'apps': paginate(request, qs, 25), 'statuses': Application.STATUS, 'jobs': JobPosting.objects.all()},
+        {'apps': paginate(request, qs, 25), 'statuses': Application.STATUS, 'jobs': JobPosting.objects.all(), 'ai_choices': Application.AI},
     )
+
+
+def careers(request):
+    jobs = [j for j in JobPosting.objects.filter(status='open') if j.accepting]
+    return render(request, 'staff/careers.html', {'jobs': jobs})
+
+
+def _parse_when(raw):
+    from datetime import datetime
+
+    try:
+        return timezone.make_aware(datetime.strptime(raw.strip(), '%Y-%m-%dT%H:%M')) if raw.strip() else None
+    except ValueError:
+        return None
+
+
+@hr_only
+def hr_application(request, pk):
+    """One candidate: the CV check in full, the CV itself, and the next step (with the email it sends)."""
+    app = get_object_or_404(Application.objects.select_related('job'), pk=pk)
+    return render(
+        request,
+        'staff/hr_application.html',
+        {
+            'a': app,
+            'rep': app.ai_report or {},
+            'statuses': [(v, l) for v, l in Application.STATUS if v != 'hired'],
+            'can_hire': app.status != 'hired',
+            'timeline': hiring.timeline(app),
+        },
+    )
+
+
+@hr_only
+def hr_cv(request, pk):
+    """Opens the uploaded CV for HR only (the storage link itself is never shown on a public page)."""
+    from django.http import FileResponse, Http404
+
+    app = get_object_or_404(Application, pk=pk)
+    if not app.cv_file:
+        raise Http404
+    audit(request, 'hr.cv_opened', app.email)
+    try:
+        fh = app.cv_file.open('rb')
+    except Exception:
+        raise Http404
+    name = app.cv_file.name.rpartition('/')[2]
+    resp = FileResponse(fh, as_attachment=False, filename=f'CV-{app.name.replace(" ", "_")}.{name.rpartition(".")[2]}')
+    resp['Cache-Control'] = 'private, no-store'
+    return resp
 
 
 def careers(request):
@@ -415,17 +477,53 @@ def careers(request):
 @limit('apply', 5, 3600)
 def job_detail(request, pk):
     job = get_object_or_404(JobPosting, pk=pk, status='open')
-    form = ApplicationForm(request.POST or None)
+    form = ApplicationForm(request.POST or None, request.FILES or None)
     if request.method == 'POST' and job.accepting and form.is_valid():
         email = form.cleaned_data['email'].lower()
         if Application.objects.filter(job=job, email=email).exists():
-            messages.info(request, 'You have already applied for this position.')
+            messages.info(request, 'You have already applied for this position. Use the link in your email to follow it.')
             return redirect('job-detail', pk=job.pk)
         app = form.save(commit=False)
         app.job, app.email = job, email
+        upload = form.cleaned_data.get('cv_file')
         app.save()
-        for hr in U.objects.filter(role__in=['hr', 'admin'], is_active=True):
-            notify(hr, 'New job application', f'{app.name} for {job.title}', '/hr/applications/')
-        messages.success(request, 'Application received. We will contact you by email.')
-        return redirect('job-detail', pk=job.pk)
-    return render(request, 'staff/job_detail.html', {'job': job, 'form': form})
+        hiring.run_check(app, upload)
+        hiring.on_applied(app)
+        return redirect('application-track', token=app.token)
+    return render(request, 'staff/job_detail.html', {'job': job, 'form': form, 'errors_step': _error_step(form)})
+
+
+def _error_step(form):
+    """Which wizard step holds the first mistake, so the page opens there."""
+    if not form.is_bound or not form.errors:
+        return 1
+    one = {'name', 'email', 'phone', 'education', 'years_experience'}
+    two = {'skills', 'portfolio', 'cv_file', 'cv_link'}
+    bad = set(form.errors)
+    return 1 if bad & one else 2 if bad & two else 3
+
+
+@limit('track', 40, 3600)
+def application_track(request, token):
+    """The applicant's own page (the link is in their emails): stage, next steps, and a way to replace the CV."""
+    app = get_object_or_404(Application.objects.select_related('job'), token=token)
+    if request.method == 'POST' and request.FILES.get('cv_file') and app.status in ('new', 'shortlisted'):
+        from . import cvcheck
+
+        up = request.FILES['cv_file']
+        text, problem = cvcheck.extract_text(up)
+        if problem:
+            messages.error(request, problem)
+        else:
+            app.cv_file = up
+            app.save(update_fields=['cv_file'])
+            rep = hiring.run_check(app, up)
+            messages.success(request, 'Thank you, your new CV was received.' if rep['verdict'] != 'invalid' else 'We received it, but it still does not look like a full CV. Add your education, experience and skills.')
+            for hr in U.objects.filter(role__in=['hr', 'admin'], is_active=True):
+                notify(hr, 'CV replaced', f'{app.name} uploaded a new CV ({app.ai_score}/100)', f'/hr/applications/{app.pk}/')
+        return redirect('application-track', token=token)
+    return render(
+        request,
+        'staff/application_track.html',
+        {'a': app, 'timeline': hiring.timeline(app), 'next': hiring.next_text(app), 'bad_cv': app.ai_verdict == 'invalid'},
+    )

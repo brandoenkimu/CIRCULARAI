@@ -19,8 +19,14 @@
         {% for v, l in statuses %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
       </select>
     </div>
+    <div class="col-md-3">
+      <select class="form-select" name="ai" aria-label="AI CV check">
+        <option value="">Any CV check</option>
+        {% for v, l in ai_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+      </select>
+    </div>
     <div class="col-md-2">
-      <button class="btn btn-soft w-100">Filter</button>
+      <button class="btn btn-soft w-100" name="sort" value="ai" title="Best CV score first">Filter · best CV first</button>
     </div>
   </form>
 
@@ -31,7 +37,7 @@
           <tr>
             <th>Candidate</th>
             <th>Position</th>
-            <th>Cover letter</th>
+            <th>CV check</th>
             <th>Status</th>
             <th></th>
           </tr>
@@ -40,7 +46,7 @@
           {% for a in apps %}
             <tr>
               <td>
-                {{ a.name }}
+                <a href="{% url 'hr-application' a.pk %}">{{ a.name }}</a>
                 <div class="xs text-secondary">{{ a.email }} {{ a.phone }}</div>
                 {% if a.cv_link %}<a class="xs"
                                      href="{{ a.cv_link }}"
@@ -48,7 +54,7 @@
                                      rel="noopener noreferrer">CV link</a>{% endif %}
               </td>
               <td>{{ a.job.title }}</td>
-              <td class="small" style="max-width: 320px">{{ a.cover_letter|truncatechars:160 }}</td>
+              <td class="small"><span class="badge {% if a.ai_verdict == 'valid' %}text-bg-success{% elif a.ai_verdict == 'review' %}text-bg-warning{% elif a.ai_verdict == 'invalid' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ a.get_ai_verdict_display }}{% if a.ai_score is not None %} · {{ a.ai_score }}{% endif %}</span><div><a class="xs" href="{% url 'hr-application' a.pk %}">Review</a></div></td>
               <td><span class="badge badge-soft">{{ a.get_status_display }}</span></td>
               <td class="text-end">
                 <form method="post" class="d-flex gap-1 justify-content-end">

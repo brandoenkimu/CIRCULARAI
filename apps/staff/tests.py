@@ -189,6 +189,7 @@ class HiringTests(StaffBase):
             'email': 'joy@example.com',
             'phone': '0712345678',
             'cover_letter': 'I would love to help.',
+            'cv_link': 'https://example.com/joy-cv.pdf',
             **extra,
         }
         return (client or Client()).post(f'/careers/{self.job.pk}/', data)

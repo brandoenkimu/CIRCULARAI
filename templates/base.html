@@ -46,6 +46,7 @@
     <script src="{% static 'js/app.js' %}"></script>
     <script src="{% static 'js/motion.js' %}" defer></script>
     <script src="{% static 'js/install.js' %}?v=4" defer></script>
+    {% block assistant %}{% include "partials/assistant.html" %}{% endblock %}
     {% block scripts %}{% endblock %}
     <script>if("serviceWorker" in navigator&&location.protocol!=="file:"){addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}))}</script>
   </body>

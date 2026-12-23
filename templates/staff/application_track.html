@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Your application{% endblock %}
+{% block content %}
+  <div class="eyebrow">Careers</div>
+  <h1 class="h2">Hello {{ a.name|truncatechars:30 }}</h1>
+  <p class="text-secondary">Your application for <b>{{ a.job.title }}</b>, sent {{ a.created|date:"d M Y" }}.</p>
+
+  <div class="card mb-3"><div class="card-body">
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+      {% for t in timeline %}
+        <span class="badge {% if t.state == 'done' %}text-bg-success{% elif t.state == 'now' %}text-bg-info{% elif t.state == 'stop' %}text-bg-secondary{% else %}badge-soft{% endif %} px-3 py-2">
+          {% if t.state == 'done' %}✓ {% elif t.state == 'now' %}● {% endif %}{{ t.label }}
+        </span>
+      {% endfor %}
+    </div>
+    <h2 class="h6">What happens next</h2>
+    <p class="mb-2">{{ next }}</p>
+    {% if a.interview_at %}
+      <div class="p-3 rounded" style="background:rgba(23,195,178,.12)">
+        <b>Your interview</b><br>{{ a.interview_at|date:"l d F Y, H:i" }} (Nairobi time){% if a.interview_where %}<br>{{ a.interview_where }}{% endif %}
+      </div>
+    {% endif %}
+  </div></div>
+
+  {% if bad_cv or a.status == 'new' or a.status == 'shortlisted' %}
+    <div class="card"><div class="card-body">
+      <h2 class="h6">{% if bad_cv %}Please upload a valid CV{% else %}Upload a new CV{% endif %}</h2>
+      {% if bad_cv %}<p class="small text-danger">Our checker could not read a complete CV in your file. Use a PDF or Word file with your education, experience and skills.</p>{% endif %}
+      <form method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2">
+        {% csrf_token %}
+        <input class="form-control w-auto flex-fill" type="file" name="cv_file" accept=".pdf,.docx,.txt" required>
+        <button class="btn btn-accent">Upload</button>
+      </form>
+    </div></div>
+  {% endif %}
+  <p class="xs text-secondary mt-3">Keep this link private. It is how you follow your application. We also email you at every step.</p>
+{% endblock %}

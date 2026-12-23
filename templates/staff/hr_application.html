@@ -1,0 +1,80 @@
+{% extends "app.html" %}
+{% block title %}{{ a.name }}{% endblock %}
+{% block content %}
+  <a class="small" href="{% url 'hr-applications' %}">All applications</a>
+  <div class="d-flex justify-content-between flex-wrap gap-2 mt-1 mb-3">
+    <div>
+      <h1 class="h2 mb-0">{{ a.name }}</h1>
+      <div class="text-secondary">{{ a.job.title }} · {{ a.email }}{% if a.phone %} · {{ a.phone }}{% endif %}</div>
+    </div>
+    <div><span class="badge badge-soft fs-6">{{ a.get_status_display }}</span></div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="card mb-3"><div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h2 class="h6 mb-0">AI CV check</h2>
+          <span class="badge {% if a.ai_verdict == 'valid' %}text-bg-success{% elif a.ai_verdict == 'review' %}text-bg-warning{% elif a.ai_verdict == 'invalid' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ a.get_ai_verdict_display }} · {{ a.ai_score|default:"-" }}/100</span>
+        </div>
+        {% for c in rep.checks %}
+          <div class="small d-flex justify-content-between"><span>{{ c.label }}{% if c.note %} <span class="text-secondary">({{ c.note }})</span>{% endif %}</span><b>{{ c.got }}/{{ c.max }}</b></div>
+          <div class="progress mb-2" style="height:5px"><div class="progress-bar" style="width:{% widthratio c.got c.max 100 %}%"></div></div>
+        {% endfor %}
+        {% for f in rep.flags %}<div class="small text-danger">⚠ {{ f }}</div>{% endfor %}
+        {% if rep.matched %}<div class="small mt-2"><b>Matches the job:</b> {{ rep.matched|join:", " }}</div>{% endif %}
+        {% if rep.missing %}<div class="small text-secondary"><b>Not found:</b> {{ rep.missing|join:", " }}</div>{% endif %}
+        <div class="xs text-secondary mt-2">This is a checker, not a decision. Rules look at readability, contact details, name, sections, dates and job keywords. Always read the CV.</div>
+      </div></div>
+
+      <div class="card mb-3"><div class="card-body">
+        <h2 class="h6">Candidate</h2>
+        <div class="small">Education: {{ a.get_education_display|default:"-" }} · Experience: {{ a.years_experience }} yrs</div>
+        {% if a.skills %}<div class="small">Skills: {{ a.skills }}</div>{% endif %}
+        {% if a.portfolio %}<div class="small"><a href="{{ a.portfolio }}" target="_blank" rel="noopener noreferrer">Portfolio</a></div>{% endif %}
+        <div class="mt-2 d-flex gap-2">
+          {% if a.cv_file %}<a class="btn btn-sm btn-soft" href="{% url 'hr-cv' a.pk %}" target="_blank">Open uploaded CV</a>{% endif %}
+          {% if a.cv_link %}<a class="btn btn-sm btn-soft" href="{{ a.cv_link }}" target="_blank" rel="noopener noreferrer">CV link</a>{% endif %}
+        </div>
+        <h3 class="h6 mt-3">Cover letter</h3>
+        <p class="small" style="white-space:pre-line">{{ a.cover_letter }}</p>
+        {% if rep.preview %}<details><summary class="small">Text the checker read</summary><pre class="small mt-2" style="white-space:pre-wrap">{{ rep.preview }}</pre></details>{% endif %}
+      </div></div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="card"><div class="card-body">
+        <h2 class="h6">Next step</h2>
+        <p class="xs text-secondary">The candidate is emailed what to do next when you choose Shortlisted, Interview, Offered or Rejected.</p>
+        <form method="post" action="{% url 'hr-applications' %}">
+          {% csrf_token %}
+          <input type="hidden" name="id" value="{{ a.pk }}">
+          <input type="hidden" name="next" value="{% url 'hr-application' a.pk %}">
+          <label class="form-label small">Stage</label>
+          <select class="form-select mb-2" name="action" id="stage">
+            {% for v, l in statuses %}<option value="{{ v }}" {% if v == a.status %}selected{% endif %}>{{ l }}</option>{% endfor %}
+          </select>
+          <div id="iv" class="mb-2">
+            <label class="form-label small">Interview date and time</label>
+            <input class="form-control mb-2" type="datetime-local" name="interview_at" {% if a.interview_at %}value="{{ a.interview_at|date:'Y-m-d\TH:i' }}"{% endif %}>
+            <input class="form-control" name="interview_where" placeholder="Where or link (office, Google Meet...)" value="{{ a.interview_where }}">
+          </div>
+          <label class="form-label small">Message to the candidate (optional)</label>
+          <input class="form-control mb-3" name="notes" maxlength="300" value="{{ a.notes }}">
+          <button class="btn btn-accent w-100">Save and email candidate</button>
+        </form>
+        {% if can_hire %}
+          <form method="post" action="{% url 'hr-applications' %}" class="mt-2">
+            {% csrf_token %}
+            <input type="hidden" name="id" value="{{ a.pk }}"><input type="hidden" name="action" value="hire">
+            <input type="hidden" name="next" value="{% url 'hr-application' a.pk %}">
+            <button class="btn btn-soft w-100">Hire: create staff account and send invite</button>
+          </form>
+        {% endif %}
+      </div></div>
+    </div>
+  </div>
+  <script>
+    (function(){var s=document.getElementById('stage'),b=document.getElementById('iv');function u(){b.style.display=s.value==='interview'?'':'none'}s.onchange=u;u()})();
+  </script>
+{% endblock %}

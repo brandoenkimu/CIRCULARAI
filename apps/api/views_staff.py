@@ -577,6 +577,14 @@ def _app(a):
         'status': a.status,
         'notes': a.notes,
         'created': a.created.isoformat(),
+        'ai_verdict': a.ai_verdict,
+        'ai_score': a.ai_score,
+        'ai_flags': (a.ai_report or {}).get('flags', []),
+        'cv_url': f'{settings.SITE_URL}/hr/applications/{a.pk}/cv/' if a.cv_file else '',
+        'education': a.education,
+        'years_experience': a.years_experience,
+        'interview_at': a.interview_at.isoformat() if a.interview_at else None,
+        'interview_where': a.interview_where,
     }
 
 
@@ -607,9 +615,13 @@ def hr_applications(request):
             audit(request, 'hr.hired', f'{a.email} as {a.job.role} (app)')
             send_invite(u, request.user.name)
         elif action in dict(Application.STATUS) and action != 'hired':
-            a.status = action
-            a.notes = str(d.get('notes', a.notes))[:300]
-            a.save(update_fields=['status', 'notes'])
+            from apps.staff import hiring
+            from apps.staff.views import _parse_when
+
+            hiring.change_status(
+                a, action, note=str(d.get('notes', a.notes)), interview_at=_parse_when(str(d.get('interview_at', ''))),
+                interview_where=str(d.get('interview_where', '')),
+            )
             audit(request, 'hr.application_status', f'{a.email} -> {action} (app)')
         else:
             return err('Unknown action.')
@@ -618,9 +630,13 @@ def hr_applications(request):
         qs = qs.filter(job_id=int(request.GET['job']))
     if request.GET.get('status') in dict(Application.STATUS):
         qs = qs.filter(status=request.GET['status'])
+    if request.GET.get('sort') == 'ai':
+        qs = qs.order_by('-ai_score', '-created')
+    rows, meta = _paged(request, qs, 25)
     return JsonResponse(
         {
-            'items': [_app(a) for a in qs[:200]],
+            **meta,
+            'items': [_app(a) for a in rows],
             'statuses': [s for s, _ in Application.STATUS],
         }
     )
